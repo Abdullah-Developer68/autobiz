@@ -1,5 +1,6 @@
 // Next.js 16 route protection redirecting signed-out requests to /sign-in.
 import { NextResponse, type NextRequest } from "next/server";
+import { isDevMockModeEnabled } from "@/lib/mock-mode";
 
 const PUBLIC_PATHS = ["/sign-in", "/sign-up"];
 
@@ -19,6 +20,11 @@ export function proxy(request: NextRequest) {
     pathname === "/favicon.ico" ||
     pathname.includes(".")
   ) {
+    return NextResponse.next();
+  }
+
+  // Dev-only MSW mode has no Express backend issuing cookies before initial visit.
+  if (isDevMockModeEnabled()) {
     return NextResponse.next();
   }
 
