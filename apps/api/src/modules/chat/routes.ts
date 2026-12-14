@@ -1,14 +1,15 @@
-// Chat thread and message route stubs per SPEC Section 8.
+// Chat thread and message routes per SPEC Section 8.
 import {
   CreateThreadBodySchema,
   ListThreadsParamsSchema,
   ThreadIdParamsSchema,
 } from "@autobiz/schemas";
+import type { CreateThreadBody } from "@autobiz/types";
 import { Router, type Router as ExpressRouter } from "express";
-import { notImplementedHandler } from "../../middleware/errors";
 import { requireAuth } from "../../middleware/requireAuth";
 import { requireRole } from "../../middleware/requireRole";
 import { validate } from "../../middleware/validate";
+import { chatService } from "./service";
 
 export const chatRouter: ExpressRouter = Router();
 
@@ -17,7 +18,14 @@ chatRouter.get(
   requireAuth,
   validate({ params: ListThreadsParamsSchema }),
   requireRole("viewer"),
-  notImplementedHandler("List chat threads"),
+  async (req, res, next) => {
+    try {
+      const result = await chatService.listThreads(String(req.params.projectId));
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
 
 chatRouter.post(
@@ -25,7 +33,18 @@ chatRouter.post(
   requireAuth,
   validate({ params: ListThreadsParamsSchema, body: CreateThreadBodySchema }),
   requireRole("editor"),
-  notImplementedHandler("Create chat thread"),
+  async (req, res, next) => {
+    try {
+      const result = await chatService.createThread(
+        String(req.params.projectId),
+        req.auth!.user.id,
+        (req.body ?? {}) as CreateThreadBody,
+      );
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
 
 chatRouter.get(
@@ -33,5 +52,12 @@ chatRouter.get(
   requireAuth,
   validate({ params: ThreadIdParamsSchema }),
   requireRole("viewer"),
-  notImplementedHandler("List chat messages"),
+  async (req, res, next) => {
+    try {
+      const result = await chatService.listMessages(String(req.params.threadId));
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );

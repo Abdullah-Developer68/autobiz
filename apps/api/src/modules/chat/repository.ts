@@ -1,2 +1,114 @@
-// Chat repository placeholder for Module 1 feature agents.
-export const chatRepository = {};
+// Drizzle repository for per-project chat threads and messages.
+import type { ChatMessage, ChatMessageRole, ChatThread } from "@autobiz/types";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { db } from "../../db/client";
+import { chatMessages, chatThreads } from "../../db/schema/index";
+
+function toChatThread(row: typeof chatThreads.$inferSelect): ChatThread {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    title: row.title,
+    createdBy: row.createdBy,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toChatMessage(row: typeof chatMessages.$inferSelect): ChatMessage {
+  return {
+    id: row.id,
+    threadId: row.threadId,
+    role: row.role,
+    content: row.content,
+    runId: row.runId,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export const chatRepository = {
+  async listThreadsByProject(projectId: string): Promise<ChatThread[]> {
+    const rows = await db
+      .select()
+      .from(chatThreads)
+      .where(eq(chatThreads.projectId, projectId))
+      .orderBy(desc(chatThreads.createdAt));
+
+    return rows.map(toChatThread);
+  },
+
+  async findThreadById(threadId: string): Promise<ChatThread | null> {
+    const [row] = await db
+      .select()
+      .from(chatThreads)
+      .where(eq(chatThreads.id, threadId))
+      .limit(1);
+
+    return row ? toChatThread(row) : null;
+  },
+
+  async findThreadByIdAndProject(threadId: string, projectId: string): Promise<ChatThread | null> {
+    const [row] = await db
+      .select()
+      .from(chatThreads)
+      .where(and(eq(chatThreads.id, threadId), eq(chatThreads.projectId, projectId)))
+      .limit(1);
+
+    return row ? toChatThread(row) : null;
+  },
+
+  async createThread(input: {
+    projectId: string;
+    title: string;
+    createdBy: string | null;
+  }): Promise<ChatThread> {
+    const [row] = await db
+      .insert(chatThreads)
+      .values({
+        projectId: input.projectId,
+        title: input.title,
+        createdBy: input.createdBy,
+      })
+      .returning();
+
+    if (!row) {
+      throw new Error("Failed to create chat thread");
+    }
+
+    return toChatThread(row);
+  },
+
+  async listMessagesByThread(threadId: string): Promise<ChatMessage[]> {
+    const rows = await db
+      .select()
+      .from(chatMessages)
+      .where(eq(chatMessages.threadId, threadId))
+      .orderBy(asc(chatMessages.createdAt));
+
+    return rows.map(toChatMessage);
+  },
+
+  async createMessage(input: {
+    id?: string;
+    threadId: string;
+    role: ChatMessageRole;
+    content: string;
+    runId?: string | null;
+  }): Promise<ChatMessage> {
+    const [row] = await db
+      .insert(chatMessages)
+      .values({
+        ...(input.id ? { id: input.id } : {}),
+        threadId: input.threadId,
+        role: input.role,
+        content: input.content,
+        runId: input.runId ?? null,
+      })
+      .returning();
+
+    if (!row) {
+      throw new Error("Failed to create chat message");
+    }
+
+    return toChatMessage(row);
+  },
+};
