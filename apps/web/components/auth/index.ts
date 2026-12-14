@@ -1,2 +1,2 @@
-// Auth domain components (sign-in, sign-up, terms consent) go in this folder.
-export {};
+export { SignInForm } from "./sign-in-form";
+export { SignUpForm } from "./sign-up-form";
