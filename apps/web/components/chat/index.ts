@@ -1,2 +1,3 @@
-// Agent Byte chat thread, message list, and prompt composer go in this folder.
-export {};
+export { ChatComposer } from "./chat-composer";
+export { ChatPanel } from "./chat-panel";
+export { StepTimeline } from "./step-timeline";
