@@ -46,12 +46,7 @@ export function notFoundHandler(req: Request, res: Response): void {
   sendError(res, 404, "NOT_FOUND", `Route ${req.method} ${req.originalUrl} not found`);
 }
 
-export function errorHandler(
-  err: unknown,
-  req: Request,
-  res: Response,
-  _next: NextFunction,
-): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof AppError) {
     if (err.statusCode >= 500) reportServerError(err, req);
     sendError(res, err.statusCode, err.code, err.message, err.details);
