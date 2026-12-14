@@ -1,2 +1,8 @@
-// Background job publisher and verified QStash handler will be added by Module 1 agents.
-export {};
+// Background job exports (QStash publisher, inline dispatcher, signature verifier).
+export {
+  dispatchAgentRunJob,
+  getAgentRunJobUrl,
+  getJobDispatchMode,
+  verifyQStashJobRequest,
+  waitForInlineRun,
+} from "./qstash";
