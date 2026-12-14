@@ -41,7 +41,25 @@ pnpm db:migrate
 
 This enables `pgvector` (`CREATE EXTENSION IF NOT EXISTS vector`) and creates all 16 platform tables, enums, constraints, and the HNSW cosine index on `embeddings`.
 
-### 4. Start development servers
+### 4. Seed example blueprints
+
+```bash
+pnpm db:seed
+```
+
+Stores 6 example app blueprints with their embeddings (OpenRouter `nvidia/nemotron-3.5-embed-1b:free`, 1024 dimensions). The agent retrieves the closest 3 with pgvector before it writes a new blueprint. Safe to run again.
+
+### 5. Background jobs (QStash local mode)
+
+Agent runs are dispatched through Upstash QStash. In development run the local QStash server and copy the token and signing keys it prints into `apps/api/.env`:
+
+```bash
+npx @upstash/qstash-cli dev
+```
+
+To skip QStash entirely, set `JOB_DISPATCH=inline` in `apps/api/.env` (runs jobs in the API process; tests and e2e use this).
+
+### 6. Start development servers
 
 ```bash
 pnpm dev
@@ -49,6 +67,12 @@ pnpm dev
 
 - Web app: `http://localhost:3000`
 - API server: `http://localhost:4000` (`GET /api/health` for liveness)
+
+To work on the UI without the API, start the web app with mocked endpoints (development only):
+
+```bash
+NEXT_PUBLIC_API_MOCKS=1 pnpm --filter @autobiz/web dev
+```
 
 Or run a single app:
 
@@ -68,8 +92,10 @@ pnpm --filter @autobiz/web dev
 | `pnpm test` | Run Vitest suites (DB tests skip automatically if `DATABASE_URL` is unset) |
 | `pnpm db:generate` | Generate Drizzle SQL migrations from `apps/api/src/db/schema` |
 | `pnpm db:migrate` | Apply Drizzle migrations to PostgreSQL |
-| `pnpm db:seed` | Seed database fixtures |
+| `pnpm db:seed` | Seed the 6 example blueprints and their embeddings |
 | `pnpm format` | Format codebase with Prettier 3 |
+| `pnpm test:e2e:install` | Install the Playwright Chromium browser (once) |
+| `pnpm test:e2e` | Run Playwright end-to-end tests (starts API + web, real model; cleans up test users) |
 
 ## Monorepo layout
 
@@ -81,3 +107,10 @@ pnpm --filter @autobiz/web dev
 - `packages/types` (`@autobiz/types`) — Shared cross-app domain types
 - `packages/stores` (`@autobiz/stores`) — Shared Zustand 5 stores
 - `packages/api-client` (`@autobiz/api-client`) — Typed fetch client, TanStack Query v5 hooks, SSE helper
+
+## Documentation
+
+- [`docs/SPEC.md`](docs/SPEC.md) — technical specification (kept in sync with the project report)
+- [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md) — latest test results
+- [`docs/rules`](docs/rules) — coding rules (types, state management, comments)
+- [`e2e/README.md`](e2e/README.md) — end-to-end selector contract
