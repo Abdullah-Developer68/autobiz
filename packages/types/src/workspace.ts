@@ -1,0 +1,21 @@
+// Workspace and membership domain types shared across apps.
+export type {
+  ActivateWorkspaceResponse,
+  CreateWorkspaceBody,
+  CreateWorkspaceResponse,
+  InviteMemberBody,
+  InviteMemberResponse,
+  ListWorkspaceMembersResponse,
+  ListWorkspacesResponse,
+  RemoveMemberResponse,
+  UpdateMemberRoleBody,
+  UpdateMemberRoleResponse,
+  Workspace,
+  WorkspaceIdParams,
+  WorkspaceInvitation,
+  WorkspaceMember,
+  WorkspaceMemberParams,
+  WorkspaceMemberUser,
+  WorkspaceRole,
+  WorkspaceWithRole,
+} from "@autobiz/schemas";

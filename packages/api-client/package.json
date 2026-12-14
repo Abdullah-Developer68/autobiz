@@ -1,0 +1,54 @@
+{
+  "name": "@autobiz/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./endpoints": {
+      "types": "./dist/endpoints.d.ts",
+      "import": "./dist/endpoints.js"
+    },
+    "./query-keys": {
+      "types": "./dist/query-keys.d.ts",
+      "import": "./dist/query-keys.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks.d.ts",
+      "import": "./dist/hooks.js"
+    },
+    "./sse": {
+      "types": "./dist/sse.d.ts",
+      "import": "./dist/sse.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts src/client.ts src/endpoints.ts src/query-keys.ts src/hooks.ts src/sse.ts --format esm --dts --clean --external react --external @tanstack/react-query",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@autobiz/schemas": "workspace:*",
+    "@autobiz/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@autobiz/config": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "react": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "~6.0.3"
+  }
+}

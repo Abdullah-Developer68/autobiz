@@ -1,0 +1,35 @@
+{
+  "name": "@autobiz/stores",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./workspace": {
+      "types": "./dist/workspace.d.ts",
+      "import": "./dist/workspace.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts src/workspace.ts --format esm --dts --clean --external react",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zustand": "^5.1.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@autobiz/config": "workspace:*",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "react": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "~6.0.3"
+  }
+}
