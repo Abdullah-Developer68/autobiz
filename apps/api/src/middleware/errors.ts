@@ -3,6 +3,7 @@ import type { ApiErrorEnvelope } from "@autobiz/types";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 import { logger } from "../lib/logger";
+import { telemetryService } from "../modules/telemetry/service";
 
 export class AppError extends Error {
   readonly statusCode: number;
@@ -52,6 +53,7 @@ export function errorHandler(
   _next: NextFunction,
 ): void {
   if (err instanceof AppError) {
+    if (err.statusCode >= 500) reportServerError(err, req);
     sendError(res, err.statusCode, err.code, err.message, err.details);
     return;
   }
@@ -80,5 +82,21 @@ export function errorHandler(
     "Unhandled API error",
   );
 
+  reportServerError(err, req);
+
   sendError(res, 500, "INTERNAL_SERVER_ERROR", "An unexpected error occurred");
+}
+
+// Sends 5xx errors to PostHog error tracking. 4xx errors are expected and never reported.
+function reportServerError(err: unknown, req: Request): void {
+  const requestId = (req as Request & { id?: unknown }).id;
+  telemetryService.captureException(err, {
+    ...(req.auth?.user.id ? { distinctId: req.auth.user.id } : {}),
+    ...(req.workspaceId ? { workspaceId: req.workspaceId } : {}),
+    properties: {
+      requestId: requestId === undefined ? undefined : String(requestId),
+      method: req.method,
+      route: req.route?.path ? `${req.baseUrl}${String(req.route.path)}` : req.path,
+    },
+  });
 }
