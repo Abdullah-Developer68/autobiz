@@ -1,10 +1,14 @@
-// Workspace audit log route stub per SPEC Section 8.
-import { ListAuditLogsParamsSchema, ListAuditLogsQuerySchema } from "@autobiz/schemas";
+// Workspace audit log HTTP routes (SPEC Section 8).
+import {
+  ListAuditLogsParamsSchema,
+  ListAuditLogsQuerySchema,
+  type ListAuditLogsQuery,
+} from "@autobiz/schemas";
 import { Router, type Router as ExpressRouter } from "express";
-import { notImplementedHandler } from "../../middleware/errors";
 import { requireAuth } from "../../middleware/requireAuth";
 import { requireRole } from "../../middleware/requireRole";
 import { validate } from "../../middleware/validate";
+import { auditService } from "./service";
 
 export const auditRouter: ExpressRouter = Router();
 
@@ -13,5 +17,13 @@ auditRouter.get(
   requireAuth,
   validate({ params: ListAuditLogsParamsSchema, query: ListAuditLogsQuerySchema }),
   requireRole("owner"),
-  notImplementedHandler("List audit logs"),
+  async (req, res, next) => {
+    try {
+      const query = req.query as unknown as ListAuditLogsQuery;
+      const result = await auditService.list(req.workspaceId!, query);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
