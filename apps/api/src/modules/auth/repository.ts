@@ -1,8 +1,8 @@
-// Auth repository queries user memberships for GET /api/me.
+// Auth repository queries user memberships and updates session active workspace.
 import type { MeWorkspace } from "@autobiz/types";
 import { asc, eq } from "drizzle-orm";
 import { db } from "../../db/client";
-import { workspaceMembers, workspaces } from "../../db/schema/index";
+import { sessions, workspaceMembers, workspaces } from "../../db/schema/index";
 
 export async function findWorkspacesForUser(userId: string): Promise<MeWorkspace[]> {
   const rows = await db
@@ -27,4 +27,14 @@ export async function findWorkspacesForUser(userId: string): Promise<MeWorkspace
     role: row.role,
     createdAt: row.createdAt.toISOString(),
   }));
+}
+
+export async function setSessionActiveWorkspace(
+  sessionId: string,
+  workspaceId: string,
+): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ activeWorkspaceId: workspaceId, updatedAt: new Date() })
+    .where(eq(sessions.id, sessionId));
 }

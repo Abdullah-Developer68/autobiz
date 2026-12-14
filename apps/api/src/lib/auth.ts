@@ -1,6 +1,7 @@
 // Better Auth 1.7 configuration mapped to SPEC Section 6 tables and organization roles.
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware, getIP, isAPIError } from "better-auth/api";
 import { createAccessControl } from "better-auth/plugins/access";
 import { organization } from "better-auth/plugins/organization";
 import { defaultStatements } from "better-auth/plugins/organization/access";
@@ -15,6 +16,7 @@ import {
   workspaceMembers,
   workspaces,
 } from "../db/schema/index";
+import { handlePostSignIn, handlePostSignUp } from "../modules/auth/service";
 
 const statements = {
   ...defaultStatements,
@@ -45,6 +47,35 @@ export const workspaceRoles = {
     blueprint: ["read"],
   }),
 };
+
+function extractClientIp(
+  headers: Headers | undefined,
+  request: Request | undefined,
+  options: Parameters<typeof getIP>[1],
+): string {
+  const forwarded = headers?.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) {
+      return first;
+    }
+  }
+
+  const realIp = headers?.get("x-real-ip") ?? headers?.get("cf-connecting-ip");
+  if (realIp?.trim()) {
+    return realIp.trim();
+  }
+
+  const source = request ?? headers;
+  if (source) {
+    const detected = getIP(source, options);
+    if (detected) {
+      return detected;
+    }
+  }
+
+  return "127.0.0.1";
+}
 
 const isProduction = env.NODE_ENV === "production";
 
@@ -109,6 +140,67 @@ export const auth = betterAuth({
       secure: isProduction,
       path: "/",
     },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") {
+        return;
+      }
+
+      const body = (ctx.body ?? {}) as Record<string, unknown>;
+      if (body.termsAccepted !== true) {
+        throw new APIError("BAD_REQUEST", {
+          code: "TERMS_NOT_ACCEPTED",
+          message: "You must accept the Terms of Service to sign up",
+        });
+      }
+
+      const clientIp = extractClientIp(ctx.headers, ctx.request, ctx.context.options);
+      return {
+        context: {
+          body: {
+            ...body,
+            termsAcceptedAt: new Date(),
+            termsAcceptedIp: clientIp,
+          },
+        },
+      };
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (isAPIError(ctx.context.returned)) {
+        return;
+      }
+
+      const newSession = ctx.context.newSession;
+      if (!newSession?.user) {
+        return;
+      }
+
+      if (ctx.path === "/sign-up/email") {
+        await handlePostSignUp({
+          userId: newSession.user.id,
+          userName: newSession.user.name,
+          sessionId: newSession.session?.id,
+        });
+        return;
+      }
+
+      if (ctx.path === "/sign-in/email" && newSession.session?.id) {
+        const rawSession = newSession.session as Record<string, unknown>;
+        const activeWorkspaceId =
+          typeof rawSession.activeOrganizationId === "string"
+            ? rawSession.activeOrganizationId
+            : typeof rawSession.activeWorkspaceId === "string"
+              ? rawSession.activeWorkspaceId
+              : null;
+
+        await handlePostSignIn({
+          userId: newSession.user.id,
+          sessionId: newSession.session.id,
+          activeWorkspaceId,
+        });
+      }
+    }),
   },
   plugins: [
     organization({

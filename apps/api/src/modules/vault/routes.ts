@@ -1,14 +1,15 @@
-// Workspace API-key vault route stubs per SPEC Section 8.
+// Workspace API-key vault HTTP routes (SPEC Section 8).
 import {
   CreateCredentialBodySchema,
   DeleteCredentialParamsSchema,
   ListCredentialsParamsSchema,
+  type CreateCredentialBody,
 } from "@autobiz/schemas";
 import { Router, type Router as ExpressRouter } from "express";
-import { notImplementedHandler } from "../../middleware/errors";
 import { requireAuth } from "../../middleware/requireAuth";
 import { requireRole } from "../../middleware/requireRole";
 import { validate } from "../../middleware/validate";
+import { vaultService } from "./service";
 
 export const vaultRouter: ExpressRouter = Router();
 
@@ -17,7 +18,14 @@ vaultRouter.get(
   requireAuth,
   validate({ params: ListCredentialsParamsSchema }),
   requireRole("owner"),
-  notImplementedHandler("List API credentials"),
+  async (req, res, next) => {
+    try {
+      const result = await vaultService.list(req.workspaceId!);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
 
 vaultRouter.post(
@@ -25,7 +33,15 @@ vaultRouter.post(
   requireAuth,
   validate({ params: ListCredentialsParamsSchema, body: CreateCredentialBodySchema }),
   requireRole("owner"),
-  notImplementedHandler("Create API credential"),
+  async (req, res, next) => {
+    try {
+      const body = req.body as CreateCredentialBody;
+      const result = await vaultService.create(req.workspaceId!, req.auth!.user.id, body);
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
 
 vaultRouter.delete(
@@ -33,5 +49,13 @@ vaultRouter.delete(
   requireAuth,
   validate({ params: DeleteCredentialParamsSchema }),
   requireRole("owner"),
-  notImplementedHandler("Delete API credential"),
+  async (req, res, next) => {
+    try {
+      const credentialId = String(req.params.credentialId);
+      const result = await vaultService.remove(req.workspaceId!, req.auth!.user.id, credentialId);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
