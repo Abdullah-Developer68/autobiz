@@ -1,2 +1,1 @@
-// Workspace switcher, creation dialog, and workspace cards go in this folder.
-export {};
+export { WorkspaceDashboard } from "./workspace-dashboard";
