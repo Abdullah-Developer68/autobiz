@@ -72,10 +72,10 @@ After creating, the app navigates to the builder at `/w/:workspaceSlug/p/:projec
 
 ### Builder — `/w/:workspaceSlug/p/:projectId`
 
-| Element          | Selector                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| Chat input       | `getByRole("textbox", { name: "Message" })` (e.g. `<textarea aria-label="Message">`)   |
-| Send             | `getByRole("button", { name: "Send" })`                                                |
-| Blueprint panel  | `getByRole("region", { name: "Blueprint" })` (e.g. `<section aria-label="Blueprint">`) |
-| Blueprint status | `getByTestId("blueprint-status")` inside the panel; text contains `Draft` / `Approved` |
-| Approve          | `getByRole("button", { name: "Approve blueprint" })`                                   |
+| Element          | Selector                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| Chat input       | `getByRole("textbox", { name: "Message" })` (e.g. `<textarea aria-label="Message">`)                   |
+| Send             | `getByRole("button", { name: "Send" })`                                                                |
+| Blueprint panel  | `getByRole("region", { name: "Blueprint" })` (e.g. `<section aria-label="Blueprint">`)                 |
+| Blueprint status | `getByTestId("blueprint-status")` inside the panel; text is `Ready for review` (draft) then `Approved` |
+| Approve          | `getByRole("button", { name: "Approve blueprint" })`                                                   |

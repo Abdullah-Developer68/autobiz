@@ -25,7 +25,7 @@ test.describe("ATC-18 prompt to approved blueprint", () => {
     // Wait for the generated blueprint.
     const blueprint = page.getByRole("region", { name: "Blueprint" });
     await expect(blueprint).toBeVisible({ timeout: 180_000 });
-    await expect(blueprint.getByTestId("blueprint-status")).toHaveText(/draft/i, {
+    await expect(blueprint.getByTestId("blueprint-status")).toHaveText(/ready for review|draft/i, {
       timeout: 180_000,
     });
 

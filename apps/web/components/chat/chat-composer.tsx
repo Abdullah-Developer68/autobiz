@@ -42,7 +42,7 @@ export function ChatComposer() {
         onKeyDown={handleKeyDown}
         rows={2}
         disabled={!canEdit || isRunning}
-        aria-label="Prompt for Byte"
+        aria-label="Message"
         placeholder={
           !canEdit
             ? "Viewers can inspect threads and blueprints but cannot run Byte."

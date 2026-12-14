@@ -69,12 +69,8 @@ export function BlueprintPanel() {
   const viewTab = useBlueprintViewTab();
   const liveBlueprint = useLiveBlueprint();
   const revisionInput = useBlueprintRevisionInput();
-  const {
-    blueprintVersionSelected,
-    blueprintTabChanged,
-    revisionInputChanged,
-    revisionSubmitted,
-  } = useBlueprintActions();
+  const { blueprintVersionSelected, blueprintTabChanged, revisionInputChanged, revisionSubmitted } =
+    useBlueprintActions();
   const { toastPushed } = useToastActions();
   const { canEdit } = useActiveWorkspace();
   const { submitPrompt, isRunning } = useAgentRunner();
@@ -176,7 +172,7 @@ export function BlueprintPanel() {
   const approveDisabled = !canEdit || isRunning || isSuperseded || approveMutation.isPending;
 
   return (
-    <section aria-label="Blueprint review" className="flex min-w-0 flex-1 flex-col bg-ab-stage">
+    <section aria-label="Blueprint" className="flex min-w-0 flex-1 flex-col bg-ab-stage">
       {/* Top blueprint toolbar matching blueprint-review.png */}
       <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-ab-line bg-ab-bg px-4">
         <div className="flex items-center gap-2">
@@ -263,7 +259,9 @@ export function BlueprintPanel() {
                 <h1 className="text-xl font-semibold tracking-tight text-ab-ink">
                   {content.appName} · Blueprint v{activeBlueprint.version}
                 </h1>
-                <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
+                <span data-testid="blueprint-status">
+                  <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
+                </span>
               </div>
               <p className="max-w-2xl text-sm leading-relaxed text-ab-muted">{content.summary}</p>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -282,7 +280,12 @@ export function BlueprintPanel() {
             </div>
 
             {viewTab === "json" && (
-              <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyJson()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleCopyJson()}
+              >
                 {copiedJson ? (
                   <>
                     <Check className="size-3.5 text-ab-accent" aria-hidden="true" />

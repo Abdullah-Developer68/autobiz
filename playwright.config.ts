@@ -10,6 +10,7 @@ const isCi = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./e2e/tests",
+  globalTeardown: "./e2e/support/global-teardown.ts",
   outputDir: "./test-results",
   fullyParallel: false,
   forbidOnly: isCi,
