@@ -379,4 +379,34 @@ describeWithDb("ATC-16: Platform Backend RBAC, Workspaces, Projects, and Audit L
     expect(filteredRes.body.logs).toHaveLength(1);
     expect(filteredRes.body.logs[0].action).toBe("member.role_changed");
   }, 90_000);
+
+  it("writes denied attempts to the audit log and enforces FR3.1 name limits (FR14.1)", async () => {
+    // Viewer tries an owner-only action.
+    const deniedRes = await request(app)
+      .get(`/api/workspaces/${teamWorkspaceId}/credentials`)
+      .set("Cookie", viewer.cookies);
+    expect(deniedRes.status).toBe(403);
+
+    const deniedLogs = await request(app)
+      .get(`/api/workspaces/${teamWorkspaceId}/audit-logs?action=access.denied&limit=50`)
+      .set("Cookie", owner.cookies);
+    expect(deniedLogs.status).toBe(200);
+    expect(
+      deniedLogs.body.logs.some(
+        (entry: { actorId: string | null; metadata: Record<string, unknown> }) =>
+          entry.actorId === viewer.userId &&
+          entry.metadata.requiredRole === "owner" &&
+          entry.metadata.actualRole === "viewer",
+      ),
+    ).toBe(true);
+
+    // Project names must be 3-60 characters.
+    for (const name of ["ab", "x".repeat(61)]) {
+      const res = await request(app)
+        .post(`/api/workspaces/${teamWorkspaceId}/projects`)
+        .set("Cookie", owner.cookies)
+        .send({ name });
+      expect(res.status).toBe(400);
+    }
+  }, 60_000);
 });

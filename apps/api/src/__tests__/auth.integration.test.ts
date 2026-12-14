@@ -132,5 +132,56 @@ describeWithDb("Better Auth sign-up consent and personal workspace flow", () => 
           entry.action === "workspace.created" && entry.targetId === personalWorkspace.id,
       ),
     ).toBe(true);
+    // FR1.6: consent is also recorded in the audit trail.
+    expect(
+      auditRes.body.logs.some(
+        (entry: { action: string; targetId: string | null }) =>
+          entry.action === "consent.accepted" && entry.targetId === userId,
+      ),
+    ).toBe(true);
   }, 90_000);
+
+  it("locks the account for 15 minutes after 5 failed sign-ins (FR1.2)", async () => {
+    // Uses the account created in the previous test.
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const res = await request(app)
+        .post("/api/auth/sign-in/email")
+        .send({ email: acceptedEmail, password: "WrongPassword999!" });
+      expect(res.status).toBe(401);
+    }
+
+    // Even the correct password is refused while locked.
+    const lockedRes = await request(app)
+      .post("/api/auth/sign-in/email")
+      .send({ email: acceptedEmail, password: testPassword });
+    expect(lockedRes.status).toBe(429);
+    expect(lockedRes.body?.code).toBe("ACCOUNT_LOCKED");
+  }, 90_000);
+
+  it("resets the failure counter after a successful sign-in", async () => {
+    const email = `reset-${randomUUID()}@autobiz.local`;
+    const signUpRes = await request(app)
+      .post("/api/auth/sign-up/email")
+      .send({ name: "Reset User", email, password: testPassword, termsAccepted: true });
+    expect(signUpRes.status).toBe(200);
+    createdUserIds.push(signUpRes.body.user.id as string);
+    const meRes = await request(app)
+      .get("/api/me")
+      .set("Cookie", extractCookies(signUpRes.headers["set-cookie"]));
+    createdWorkspaceIds.push(...meRes.body.workspaces.map((w: { id: string }) => w.id));
+
+    const fail = () =>
+      request(app).post("/api/auth/sign-in/email").send({ email, password: "WrongPassword999!" });
+    for (let i = 0; i < 4; i++) expect((await fail()).status).toBe(401);
+    const okRes = await request(app)
+      .post("/api/auth/sign-in/email")
+      .send({ email, password: testPassword });
+    expect(okRes.status).toBe(200);
+    // Counter was cleared, so 4 more failures still do not lock the account.
+    for (let i = 0; i < 4; i++) expect((await fail()).status).toBe(401);
+    const stillOk = await request(app)
+      .post("/api/auth/sign-in/email")
+      .send({ email, password: testPassword });
+    expect(stillOk.status).toBe(200);
+  }, 120_000);
 });

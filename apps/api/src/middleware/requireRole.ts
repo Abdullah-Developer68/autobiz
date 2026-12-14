@@ -4,6 +4,8 @@ import { and, eq } from "drizzle-orm";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { db } from "../db/client";
 import { agentRuns, chatThreads, projects, workspaceMembers } from "../db/schema/index";
+import { auditService } from "../modules/audit/service";
+import { logger } from "../lib/logger";
 import { AppError } from "./errors";
 
 const ROLE_RANK: Record<WorkspaceRole, number> = {
@@ -87,19 +89,15 @@ export function requireRole(
         .limit(1);
 
       if (!membership) {
+        await recordAccessDenied(req, workspaceId, minRole, null);
         next(new AppError(403, "FORBIDDEN", "You are not a member of this workspace"));
         return;
       }
 
       const actualRole = membership.role;
       if (ROLE_RANK[actualRole] < ROLE_RANK[minRole]) {
-        next(
-          new AppError(
-            403,
-            "FORBIDDEN",
-            `This action requires at least the '${minRole}' role`,
-          ),
-        );
+        await recordAccessDenied(req, workspaceId, minRole, actualRole);
+        next(new AppError(403, "FORBIDDEN", `This action requires at least the '${minRole}' role`));
         return;
       }
 
@@ -110,4 +108,25 @@ export function requireRole(
       next(err);
     }
   };
+}
+
+// FR14.1: every denied attempt is written to the workspace audit log. Never blocks the response.
+async function recordAccessDenied(
+  req: Request,
+  workspaceId: string,
+  requiredRole: WorkspaceRole,
+  actualRole: WorkspaceRole | null,
+): Promise<void> {
+  try {
+    await auditService.record({
+      workspaceId,
+      actorId: req.auth?.user.id ?? null,
+      action: "access.denied",
+      targetType: "route",
+      targetId: req.route?.path ? String(req.route.path) : req.path,
+      metadata: { method: req.method, requiredRole, actualRole },
+    });
+  } catch (err) {
+    logger.warn({ err }, "Failed to record access.denied audit entry");
+  }
 }

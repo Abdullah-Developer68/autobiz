@@ -17,6 +17,7 @@ import {
   workspaces,
 } from "../db/schema/index";
 import { handlePostSignIn, handlePostSignUp } from "../modules/auth/service";
+import { signInLockout } from "./lockout";
 
 const statements = {
   ...defaultStatements,
@@ -143,11 +144,24 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      const body = (ctx.body ?? {}) as Record<string, unknown>;
+
+      // FR1.2: refuse sign-in while the account is locked after repeated failures.
+      if (ctx.path === "/sign-in/email") {
+        const email = typeof body.email === "string" ? body.email : "";
+        if (email && (await signInLockout.isLocked(email))) {
+          throw new APIError("TOO_MANY_REQUESTS", {
+            code: "ACCOUNT_LOCKED",
+            message: "Too many failed sign-in attempts. Try again in 15 minutes.",
+          });
+        }
+        return;
+      }
+
       if (ctx.path !== "/sign-up/email") {
         return;
       }
 
-      const body = (ctx.body ?? {}) as Record<string, unknown>;
       if (body.termsAccepted !== true) {
         throw new APIError("BAD_REQUEST", {
           code: "TERMS_NOT_ACCEPTED",
@@ -167,6 +181,18 @@ export const auth = betterAuth({
       };
     }),
     after: createAuthMiddleware(async (ctx) => {
+      // Count wrong-credential sign-ins per email; a successful sign-in clears the counter.
+      if (ctx.path === "/sign-in/email") {
+        const body = (ctx.body ?? {}) as Record<string, unknown>;
+        const email = typeof body.email === "string" ? body.email : "";
+        const returned = ctx.context.returned;
+        if (email && isAPIError(returned) && returned.statusCode === 401) {
+          await signInLockout.recordFailure(email);
+        } else if (email && !isAPIError(returned)) {
+          await signInLockout.reset(email);
+        }
+      }
+
       if (isAPIError(ctx.context.returned)) {
         return;
       }

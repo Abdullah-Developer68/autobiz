@@ -1,6 +1,7 @@
 // Chat prompt composer with exact "Send" accessible name and keyboard submit support.
 "use client";
 
+import { PROMPT_MAX_LENGTH } from "@autobiz/schemas";
 import { ArrowUp, Loader2, Sparkles } from "lucide-react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useAgentRunner } from "@/lib/use-agent-runner";
@@ -41,6 +42,7 @@ export function ChatComposer() {
         onChange={(e) => composerInputChanged(e.target.value)}
         onKeyDown={handleKeyDown}
         rows={2}
+        maxLength={PROMPT_MAX_LENGTH}
         disabled={!canEdit || isRunning}
         aria-label="Message"
         placeholder={

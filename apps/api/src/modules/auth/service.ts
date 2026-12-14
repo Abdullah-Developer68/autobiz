@@ -107,6 +107,16 @@ export async function handlePostSignUp(input: PostSignUpInput): Promise<void> {
     },
   });
 
+  // FR1.6: consent is also kept in the audit trail (time and IP are stored on the user row).
+  await auditService.record({
+    workspaceId: createdOrg.id,
+    actorId: input.userId,
+    action: "consent.accepted",
+    targetType: "user",
+    targetId: input.userId,
+    metadata: { document: "terms_of_service_and_privacy_policy" },
+  });
+
   telemetryService.track("user_signed_up", {
     distinctId: input.userId,
     workspaceId: createdOrg.id,

@@ -209,7 +209,11 @@ get-session, organization endpoints.
 | POST `/api/internal/jobs/agent-run` | QStash signature | job handler |
 | GET `/api/health` | public | liveness |
 
-Errors: `{ error: { code, message, details? } }`. Validation with Zod at every boundary.
+Errors: `{ error: { code, message, details? } }`. Validation with Zod at every boundary
+(prompts 1-4,000 characters, FR3.2; project names 3-60 characters, FR3.1).
+Account protection: 5 failed sign-ins in a row lock the account for 15 minutes (FR1.2, per-email
+counter in Upstash Redis, HTTP 429 `ACCOUNT_LOCKED`). Audit trail also records `consent.accepted`
+at sign-up (FR1.6) and every denied request as `access.denied` (FR14.1).
 Rate limits (Upstash Ratelimit, sliding window): auth 10/min/IP, runs 20/hour/user, general
 120/min/user. Security: helmet, CORS limited to `WEB_ORIGIN` with credentials, HTTP-only secure
 session cookies, no secrets in logs.

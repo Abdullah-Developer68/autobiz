@@ -2,7 +2,7 @@
 "use client";
 
 import { useCreateProject } from "@autobiz/api-client";
-import { CreateProjectBodySchema } from "@autobiz/schemas";
+import { CreateProjectBodySchema, PROMPT_MAX_LENGTH } from "@autobiz/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowRight,
@@ -33,7 +33,7 @@ import { useNewProjectDialogOpen, useProjectActions } from "@/stores/project";
 import { useToastActions } from "@/stores/toast";
 
 const NewProjectFormSchema = CreateProjectBodySchema.extend({
-  initialPrompt: z.string().max(10000).optional(),
+  initialPrompt: z.string().max(PROMPT_MAX_LENGTH).optional(),
 });
 
 type NewProjectFormValues = z.infer<typeof NewProjectFormSchema>;

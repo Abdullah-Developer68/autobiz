@@ -30,9 +30,12 @@ export const StartAgentRunParamsSchema = z.object({
   projectId: UuidSchema,
 });
 
+// FR3.2: prompts are limited to 4,000 characters.
+export const PROMPT_MAX_LENGTH = 4000;
+
 export const StartAgentRunBodySchema = z.object({
   threadId: UuidSchema.optional(),
-  prompt: z.string().min(1).max(10000),
+  prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
 });
 
 export const StartAgentRunResponseSchema = z.object({

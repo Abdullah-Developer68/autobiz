@@ -24,8 +24,9 @@ export const ListProjectsResponseSchema = z.object({
   projects: z.array(ProjectSchema),
 });
 
+// FR3.1: project names are 3-60 characters and unique within a workspace.
 export const CreateProjectBodySchema = z.object({
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(3).max(60),
   description: z.string().max(1000).optional(),
 });
 
