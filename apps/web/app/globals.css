@@ -4,6 +4,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -23,55 +26,139 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-ab-bg: var(--ab-bg);
+  --color-ab-stage: var(--ab-stage);
+  --color-ab-surface: var(--ab-surface);
+  --color-ab-soft: var(--ab-soft);
+  --color-ab-raised: var(--ab-raised);
+  --color-ab-line: var(--ab-line);
+  --color-ab-border-strong: var(--ab-border-strong);
+  --color-ab-ink: var(--ab-ink);
+  --color-ab-on-ink: var(--ab-on-ink);
+  --color-ab-body: var(--ab-body);
+  --color-ab-muted: var(--ab-muted);
+  --color-ab-gray: var(--ab-gray);
+  --color-ab-blue: var(--ab-blue);
+  --color-ab-blue-50: var(--ab-blue-50);
+  --color-ab-blue-100: var(--ab-blue-100);
+  --color-ab-accent: var(--ab-accent);
+  --color-ab-accent-soft: var(--ab-accent-soft);
+  --color-ab-accent-border: var(--ab-accent-border);
+  --color-ab-disabled: var(--ab-disabled);
+  --color-ab-disabled-icon: var(--ab-disabled-icon);
+  --color-ab-success: var(--ab-success);
+  --color-ab-warning: var(--ab-warning);
+  --color-ab-warning-soft: var(--ab-warning-soft);
+  --color-ab-info: var(--ab-info);
+  --color-ab-info-soft: var(--ab-info-soft);
+  --color-ab-danger-pink: var(--ab-danger-pink);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Light theme (autobiz-light) */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ab-bg: #fafafa;
+  --ab-stage: #f2f2f2;
+  --ab-surface: #ffffff;
+  --ab-soft: #f4f4f4;
+  --ab-raised: #efefef;
+  --ab-line: #d6d6d6;
+  --ab-border-strong: #c4c4c4;
+  --ab-ink: #0a0a0a;
+  --ab-on-ink: #ffffff;
+  --ab-body: #262626;
+  --ab-muted: #6b6b6b;
+  --ab-gray: #8a8a8a;
+  --ab-blue: #2b6cf6;
+  --ab-blue-50: #eaf1fe;
+  --ab-blue-100: #d6e4fd;
+  --ab-accent: #89c491;
+  --ab-accent-soft: #eaf5ec;
+  --ab-accent-border: #b9ddbf;
+  --ab-disabled: #e5e5e5;
+  --ab-disabled-icon: #a3a3a3;
+  --ab-success: #1e8e4e;
+  --ab-warning: #b47420;
+  --ab-warning-soft: #e6a96226;
+  --ab-info: #0284c7;
+  --ab-info-soft: #26a5e41f;
+  --ab-danger-pink: #be185d;
+
+  --background: var(--ab-bg);
+  --foreground: var(--ab-ink);
+  --card: var(--ab-surface);
+  --card-foreground: var(--ab-ink);
+  --popover: var(--ab-surface);
+  --popover-foreground: var(--ab-ink);
+  --primary: var(--ab-accent);
+  --primary-foreground: #111111;
+  --secondary: var(--ab-soft);
+  --secondary-foreground: var(--ab-ink);
+  --muted: var(--ab-soft);
+  --muted-foreground: var(--ab-muted);
+  --accent: var(--ab-raised);
+  --accent-foreground: var(--ab-ink);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: var(--ab-line);
+  --input: var(--ab-line);
+  --ring: var(--ab-blue);
   --radius: 0.625rem;
 }
 
+/* Dark theme (lovable default) */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.18 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.18 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ab-bg: #1c1c1c;
+  --ab-stage: #141414;
+  --ab-surface: #242424;
+  --ab-soft: #262626;
+  --ab-raised: #2c2c2c;
+  --ab-line: #333333;
+  --ab-border-strong: #444444;
+  --ab-ink: #ffffff;
+  --ab-on-ink: #111111;
+  --ab-body: #e5e5e5;
+  --ab-muted: #a1a1a1;
+  --ab-gray: #8f8f8f;
+  --ab-blue: #2b6cf6;
+  --ab-blue-50: #1d2b4d;
+  --ab-blue-100: #22365f;
+  --ab-accent: #89c491;
+  --ab-accent-soft: #1e2d22;
+  --ab-accent-border: #38573f;
+  --ab-disabled: #333333;
+  --ab-disabled-icon: #7a7a7a;
+  --ab-success: #3fbf74;
+  --ab-warning: #e6a962;
+  --ab-warning-soft: #e6a9621a;
+  --ab-info: #5cbded;
+  --ab-info-soft: #26a5e41a;
+  --ab-danger-pink: #f0699a;
+
+  --background: var(--ab-bg);
+  --foreground: var(--ab-ink);
+  --card: var(--ab-surface);
+  --card-foreground: var(--ab-ink);
+  --popover: var(--ab-surface);
+  --popover-foreground: var(--ab-ink);
+  --primary: var(--ab-accent);
+  --primary-foreground: #111111;
+  --secondary: var(--ab-soft);
+  --secondary-foreground: var(--ab-ink);
+  --muted: var(--ab-soft);
+  --muted-foreground: var(--ab-muted);
+  --accent: var(--ab-raised);
+  --accent-foreground: var(--ab-ink);
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: var(--ab-line);
+  --input: var(--ab-line);
+  --ring: var(--ab-blue);
 }
 
 @layer base {
@@ -80,6 +167,25 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased selection:bg-ab-accent/30 selection:text-foreground;
   }
+}
+
+/* Custom slim scrollbars for dark studio panes */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ab-line);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ab-border-strong);
 }
