@@ -1,0 +1,269 @@
+# AutoBiz Platform — Technical Specification (30% implementation)
+
+This file is the single source of truth for the code in this repository **and** for the
+project report (`AutoBiz C1-C5.docx`). The report and the code must say the same thing. If you
+change a decision here, the report must change too, and the other way round.
+
+Read before coding: `docs/rules/types.md`, `docs/rules/state-management.md`, `docs/rules/comments.md`.
+
+---
+
+## 1. Scope of the 30% build
+
+| Report module | What is built now | Report requirements covered |
+|---|---|---|
+| Module 5 – Platform Backend Infrastructure | Sign-up / sign-in / sign-out, sessions, workspaces (create, list, switch, members & roles), projects, encrypted API-key vault, audit log | FR1.1, FR1.2, FR1.3, FR1.6, FR2.1, FR2.2, FR2.3, FR3.1, FR14.1, FR14.2, FR14.5 |
+| Module 2 – Requirement Parsing & App Schema Generator | Natural-language prompt → structured, Zod-validated **blueprint** of the app to generate; versioned blueprints; review & approve; re-prompt to revise; retrieval of similar example blueprints with pgvector | FR3.2, FR3.6, FR4.1, FR4.2, FR4.3, FR4.4, FR4.5 (approval only; Daytona provisioning is out of scope) |
+| Module 1 – Core AI Agent Orchestration Runtime | Agent "Byte": per-project chat threads, LangGraph run state machine, background job dispatch via Upstash QStash, live progress + token streaming to the browser over SSE | FR5.3, FR5.7 |
+| Module 8 – Product Telemetry (PostHog) | PostHog for the **platform itself**: product analytics, error tracking, and LLM (AI) analytics | FR13.2 (funnel definition), FR13.3 (exception capture) — applied to the platform |
+
+Out of scope for 30%: Daytona sandboxes (Module 3), self-healing (4), live canvas/preview (6),
+BYOA deployment (7), video (9), social (10), Expo mobile app (11 — only an empty `apps/mobile`
+placeholder), deployment-gate Playwright suite (12). Email OTP / social login / Resend are
+described in the report but not built yet; only email + password is built.
+
+---
+
+## 2. Two separate stacks
+
+| | AutoBiz platform (this repo) | Apps that AutoBiz generates for founders |
+|---|---|---|
+| Frontend | Next.js 16 (App Router), React 19 | Next.js |
+| Backend | Express 5 on Node.js 24+ | Convex functions |
+| Database | Supabase PostgreSQL 17 + pgvector | Convex |
+| ORM | Drizzle ORM 0.45 + drizzle-kit | — |
+| Auth | Better Auth 1.7 (email+password, organization plugin) | Clerk |
+| AI | OpenRouter via LangChain/LangGraph + Vercel AI SDK | — |
+
+The platform never uses Convex or Clerk. Convex + Clerk only appear inside generated blueprints.
+
+---
+
+## 3. Libraries (latest stable at build time)
+
+**Monorepo:** Turborepo 2, pnpm workspaces, TypeScript 6 (strict), ESLint 10, Prettier 3.
+
+**Web (`apps/web`):** next 16, react 19, tailwindcss 4 + shadcn/ui, lucide-react, zustand 5
+(client/UI state and sharing data between components), @tanstack/react-query 5 (server data:
+fetching, caching, mutations), react-hook-form 7 + zod 4, better-auth (client), posthog-js.
+
+**API (`apps/api`):** express 5, better-auth 1.7, drizzle-orm 0.45 + drizzle-kit, postgres
+(postgres.js), @langchain/langgraph + @langchain/openai + @langchain/core, ai 7 +
+@openrouter/ai-sdk-provider, @upstash/qstash, @upstash/redis, @upstash/ratelimit, posthog-node,
+@posthog/ai, helmet, cors, pino + pino-http, zod 4.
+
+**Testing:** vitest (unit + integration), supertest (Express integration), msw (mock OpenRouter),
+@playwright/test (Chromium only, end-to-end).
+
+**Mobile (later):** Expo SDK 55+ / React Native, NativeWind — shares `packages/*`.
+
+---
+
+## 4. AI models (OpenRouter)
+
+| Purpose | Model | Notes |
+|---|---|---|
+| Chat + structured blueprint generation | `meta/muse-ember-1.1:free` (primary) | Supports structured outputs and tool calling, 1M context |
+| Automatic fallback | `nvidia/nemotron-3.5-super-vl:free`, then `z-ai/glm-5.3:free` | Sent with OpenRouter's `models` fallback array; used when the primary is rate-limited or region-blocked |
+| Embeddings | `nvidia/nemotron-3.5-embed-1b:free` | Request `dimensions: 1024`; stored in pgvector `vector(1024)` with an HNSW cosine index |
+
+All model ids come from env vars (`OPENROUTER_CHAT_MODEL`, `OPENROUTER_FALLBACK_MODELS`
+comma-separated, `OPENROUTER_EMBED_MODEL`, `EMBEDDING_DIMENSIONS=1024`). OpenRouter base URL:
+`https://openrouter.ai/api/v1`. Every LLM call has a timeout and up to 2 retries with backoff.
+
+How the two AI libraries split the work:
+- **LangGraph (LangChain TS)** runs the agent's workflow state machine (Section 7). LLM calls
+  inside it use `ChatOpenAI` from `@langchain/openai` pointed at OpenRouter, with
+  `.withStructuredOutput(BlueprintSchema)` for the blueprint. Embeddings use `OpenAIEmbeddings`
+  pointed at OpenRouter.
+- **Vercel AI SDK** (`streamText` + `@openrouter/ai-sdk-provider`) streams Byte's
+  conversational reply tokens to the chat over SSE.
+
+---
+
+## 5. Monorepo layout
+
+```
+codebase/
+├── apps/
+│   ├── web/                Next.js platform UI (port 3000)
+│   │   ├── app/            routes: (auth)/sign-in, (auth)/sign-up, (app)/w/[workspaceSlug]/...,
+│   │   │                   (app)/w/[workspaceSlug]/p/[projectId]  (builder: chat + blueprint)
+│   │   ├── components/     one folder per domain: auth/, workspace/, project/, chat/,
+│   │   │                   blueprint/, settings/, layout/, ui/ (shadcn primitives)
+│   │   ├── stores/         web-only Zustand stores, one folder/file per domain
+│   │   ├── types/          types shared by 2+ files inside web only
+│   │   └── lib/            auth client, query client, posthog, sse helper
+│   ├── api/                Express platform API (port 4000)
+│   │   └── src/
+│   │       ├── modules/    auth/, workspace/, project/, vault/, audit/, chat/, agent/,
+│   │       │               blueprint/, telemetry/   (each: routes, service, repository)
+│   │       ├── db/         drizzle schema (split by domain), migrations, client, seed
+│   │       ├── ai/         OpenRouter chat model, embeddings, prompts
+│   │       ├── jobs/       QStash publisher + verified job handler
+│   │       ├── middleware/ requireAuth, requireRole, validate (zod), rateLimit, errors
+│   │       └── types/      types shared by 2+ files inside api only
+│   └── mobile/             Expo app — placeholder only in the 30% build
+├── packages/
+│   ├── types/              types shared by 2+ apps, one file per domain
+│   ├── schemas/            zod schemas shared by apps (API contract, BlueprintSchema)
+│   ├── stores/             Zustand stores shared by web and mobile (one per domain)
+│   ├── api-client/         typed fetch client + TanStack Query hooks for web and mobile
+│   └── config/             shared tsconfig, eslint, prettier presets
+├── e2e/                    Playwright tests
+└── docs/                   this spec + coding rules
+```
+
+Placement rules (from `docs/rules`):
+- A type used in one file stays in that file; used by 2+ files of one app → that app's
+  `types/`; used by 2+ apps → `packages/types/`. Files named by domain. Move up, never copy.
+- Components live in domain-named folders. Stores are named by domain.
+- **No prop drilling**: domain data is read from the domain store or a TanStack Query hook.
+  Only presentational primitives in `components/ui/` take props (label, onClick, variant...).
+- Zustand: store not exported; export atomic selector hooks + one `use<Domain>Actions()`;
+  actions are events (`messageSent`, `blueprintApproved`), not setters.
+- Comments: short, simple, `//` only, explain the big picture.
+
+---
+
+## 6. Database (Supabase PostgreSQL + Drizzle)
+
+Connection: runtime uses the transaction pooler (`DATABASE_URL`, port 6543, `prepare: false`);
+migrations use the session pooler (`DATABASE_URL_SESSION`, port 5432). pgvector is enabled by a
+migration (`create extension if not exists vector`). All ids are UUID (`gen_random_uuid()`),
+all timestamps `timestamptz` in UTC.
+
+Tables built now (names match the report's data dictionary):
+
+| Table | Owner | Key columns |
+|---|---|---|
+| `users` | Better Auth | id, name, email (unique), email_verified, image, terms_accepted_at, terms_accepted_ip, created_at, updated_at |
+| `sessions` | Better Auth | id, user_id → users, token (unique), expires_at, ip_address, user_agent, active_workspace_id |
+| `accounts` | Better Auth | id, user_id → users, provider_id, account_id, password (hash), created_at |
+| `verifications` | Better Auth | id, identifier, value, expires_at |
+| `workspaces` | Better Auth organization plugin | id, name, slug (unique), plan (default `free`), created_at |
+| `workspace_members` | organization plugin | id, workspace_id → workspaces, user_id → users, role (`owner` \| `editor` \| `viewer`), joined_at; unique(workspace_id, user_id) |
+| `workspace_invitations` | organization plugin | id, workspace_id, email, role, status, expires_at, inviter_id |
+| `audit_logs` | platform | id, workspace_id, actor_id, action, target_type, target_id, metadata jsonb, timestamp (append-only) |
+| `projects` | platform | id, workspace_id, name (unique per workspace), description, status (`draft` \| `blueprint_ready` \| `approved`), created_by, created_at, updated_at |
+| `blueprints` | platform | id, project_id, version (int, unique per project), status (`draft` \| `approved` \| `superseded`), source_prompt, content jsonb (BlueprintSchema), created_by, created_at, approved_at |
+| `api_credentials` | platform | id, workspace_id, provider, label, ciphertext, iv, auth_tag, last4, created_by, created_at (AES-256-GCM, key from `VAULT_ENCRYPTION_KEY`) |
+| `chat_threads` | platform | id, project_id, title, created_by, created_at |
+| `chat_messages` | platform | id, thread_id, role (`user` \| `assistant` \| `system`), content, run_id, created_at |
+| `agent_runs` | platform | id, project_id, thread_id, status (`queued` \| `running` \| `succeeded` \| `failed`), current_step, error, attempts, created_at, finished_at |
+| `agent_run_events` | platform | id (bigserial), run_id, type (`step` \| `token` \| `blueprint` \| `error` \| `done`), payload jsonb, created_at |
+| `embeddings` | platform | id, workspace_id (null for global examples), project_id, source_type (`example_blueprint` \| `blueprint` \| `prompt`), source_id, content, embedding vector(1024) (HNSW, cosine), created_at |
+
+Seed: 6 global example blueprints (e.g. bakery storefront, gym booking, SaaS CRM, clinic
+appointments, restaurant ordering, freelancer portfolio) with their embeddings, used for retrieval.
+
+---
+
+## 7. Agent runtime (Module 1 + 2)
+
+1. `POST /api/projects/:projectId/runs` with `{ threadId?, prompt }` → validates, stores the user
+   message, creates `agent_runs` (queued), publishes a QStash message to
+   `POST /api/internal/jobs/agent-run` (signature verified with QStash `Receiver`), returns
+   `202 { runId, threadId }` immediately (report CON-8: long jobs never run inside the request).
+2. The job handler runs the **LangGraph** graph:
+   `understand_request → retrieve_examples (pgvector top-3) → generate_blueprint
+   (withStructuredOutput) → validate (Zod; on failure up to 2 repair attempts) →
+   persist_blueprint (new draft version; older draft → superseded) → reply (AI SDK streamText)`.
+3. Every step writes an `agent_run_events` row and pushes it to live SSE subscribers.
+4. `GET /api/runs/:runId/events` is an SSE stream (`text/event-stream`). It replays stored
+   events after `Last-Event-ID`, then streams live ones, then closes on `done`/`error`.
+5. Local development uses the QStash **local mode** server (`npx @upstash/qstash-cli dev`);
+   tests use `JOB_DISPATCH=inline` (handler called directly, no QStash).
+6. Approving: `POST /api/projects/:projectId/blueprints/:blueprintId/approve` (owner/editor) →
+   blueprint `approved`, project `approved`, audit log, PostHog event. Provisioning a sandbox is
+   a no-op stub that records "provisioning queued" for the later Daytona module.
+
+**BlueprintSchema** (in `packages/schemas/blueprint.ts`) describes the app to generate:
+`appName, summary, targetUsers[], stack: { frontend: "Next.js", backend: "Convex", auth: "Clerk" },
+pages[] { name, route, purpose, protected, components[] }, dataModel[] { table, fields[] { name,
+type, required, unique? }, relations[] }, roles[] { name, permissions[] }, features[] { name,
+description, priority: must|should|could }, integrations[], acceptanceCriteria[]`.
+
+---
+
+## 8. HTTP API (Express, all JSON, all under `/api`)
+
+Auth (Better Auth handler mounted at `/api/auth/*`): sign-up/email, sign-in/email, sign-out,
+get-session, organization endpoints.
+
+| Method & path | Role | Purpose |
+|---|---|---|
+| GET `/api/me` | any signed-in | current user + workspaces |
+| GET/POST `/api/workspaces` | signed-in | list / create workspace (creator = owner) |
+| POST `/api/workspaces/:id/activate` | member | switch active workspace |
+| GET `/api/workspaces/:id/members`, POST invite, PATCH role, DELETE | owner | members & roles |
+| GET/POST `/api/workspaces/:id/projects` | viewer / editor | list / create project |
+| GET `/api/projects/:projectId` | viewer | project detail + latest blueprint |
+| GET `/api/projects/:projectId/blueprints` | viewer | version history |
+| POST `/api/projects/:projectId/blueprints/:blueprintId/approve` | editor | approve |
+| GET/POST `/api/projects/:projectId/threads`, GET `/api/threads/:threadId/messages` | viewer / editor | chat threads |
+| POST `/api/projects/:projectId/runs` | editor | start agent run (202) |
+| GET `/api/runs/:runId/events` | viewer | SSE progress stream |
+| GET/POST/DELETE `/api/workspaces/:id/credentials` | owner | API-key vault (returns only `last4`) |
+| GET `/api/workspaces/:id/audit-logs` | owner | audit log |
+| POST `/api/internal/jobs/agent-run` | QStash signature | job handler |
+| GET `/api/health` | public | liveness |
+
+Errors: `{ error: { code, message, details? } }`. Validation with Zod at every boundary.
+Rate limits (Upstash Ratelimit, sliding window): auth 10/min/IP, runs 20/hour/user, general
+120/min/user. Security: helmet, CORS limited to `WEB_ORIGIN` with credentials, HTTP-only secure
+session cookies, no secrets in logs.
+
+---
+
+## 9. Telemetry (Module 8, PostHog EU cloud)
+
+- Web: `posthog-js` (host `https://eu.i.posthog.com`), pageviews, `identify(user.id)`, group by
+  workspace, exception autocapture.
+- API: `posthog-node`; Express error middleware calls `captureException`; business events:
+  `user_signed_up`, `workspace_created`, `project_created`, `prompt_submitted`,
+  `blueprint_generated`, `blueprint_approved`, `agent_run_failed`.
+- LLM analytics: `@posthog/ai` LangChain callback handler + AI SDK tracing → `$ai_generation`
+  events (model, tokens, latency, cost).
+- Funnel (FR13.2): `user_signed_up → prompt_submitted → blueprint_generated → blueprint_approved`;
+  a pure `calculateFunnel()` util is unit-tested (ATC-08).
+- PII: never send prompt text to PostHog for anonymous users; mask emails in error events.
+
+---
+
+## 10. Testing (matches report Chapter 5)
+
+| ID | Test | Tool |
+|---|---|---|
+| ATC-01 | Blueprint schema validation (valid, malformed, repair) | Vitest |
+| ATC-07 | AES-256-GCM vault encrypt/decrypt, tamper detection | Vitest |
+| ATC-08 | Funnel conversion calculation | Vitest |
+| ATC-16 | Role enforcement (viewer cannot approve/run/manage keys) | Vitest + Supertest |
+| — | Agent run pipeline with mocked OpenRouter | Vitest + MSW |
+| ATC-17 | Sign-up with consent reaches the dashboard | Playwright |
+| ATC-18 | Prompt → generated blueprint → approve (preview step skipped in 30%) | Playwright |
+
+Philosophy: test critical behaviour that tends to break, not everything.
+
+---
+
+## 11. Environment variables
+
+`apps/api/.env`: DATABASE_URL, DATABASE_URL_SESSION, BETTER_AUTH_SECRET, BETTER_AUTH_URL,
+WEB_ORIGIN, OPENROUTER_API_KEY, OPENROUTER_CHAT_MODEL, OPENROUTER_FALLBACK_MODELS,
+OPENROUTER_EMBED_MODEL, EMBEDDING_DIMENSIONS, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN,
+QSTASH_URL, QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY, JOB_DISPATCH
+(`qstash` | `inline`), API_PUBLIC_URL, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, VAULT_ENCRYPTION_KEY,
+DAYTONA_API_KEY (unused until Module 3).
+`apps/web/.env.local`: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_POSTHOG_KEY, NEXT_PUBLIC_POSTHOG_HOST.
+Every app ships a `.env.example` with names only. Real `.env` files are git-ignored.
+
+---
+
+## 12. UI
+
+Screens follow the Pencil designs (canvas `../designs/autobiz-builder.pen`, exported PNGs in
+`../designs/exports/`): `ui_login.png`, `ui_signup.png`, `ui_recovery.png`, `ui_dashboard.png`,
+`ui_sidebar.png`, `ui_collapsed.png`, `ui_expanded.png`, `ui_newchat.png`, `ui_typing.png`,
+`ui_chatonly.png`, `ui_blueprint.png`, `ui_builder.png`, `ui_settings.png`, `ui_setup.png`.
+Dark mode is the default theme.
