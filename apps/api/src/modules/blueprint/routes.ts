@@ -1,10 +1,10 @@
-// Blueprint version history and approval route stubs per SPEC Section 8.
+// Blueprint version history and approval routes per SPEC Section 8.
 import { ApproveBlueprintParamsSchema, ListBlueprintsParamsSchema } from "@autobiz/schemas";
 import { Router, type Router as ExpressRouter } from "express";
-import { notImplementedHandler } from "../../middleware/errors";
 import { requireAuth } from "../../middleware/requireAuth";
 import { requireRole } from "../../middleware/requireRole";
 import { validate } from "../../middleware/validate";
+import { blueprintService } from "./service";
 
 export const blueprintRouter: ExpressRouter = Router();
 
@@ -13,7 +13,14 @@ blueprintRouter.get(
   requireAuth,
   validate({ params: ListBlueprintsParamsSchema }),
   requireRole("viewer"),
-  notImplementedHandler("List blueprints"),
+  async (req, res, next) => {
+    try {
+      const result = await blueprintService.listByProject(String(req.params.projectId));
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );
 
 blueprintRouter.post(
@@ -21,5 +28,17 @@ blueprintRouter.post(
   requireAuth,
   validate({ params: ApproveBlueprintParamsSchema }),
   requireRole("editor"),
-  notImplementedHandler("Approve blueprint"),
+  async (req, res, next) => {
+    try {
+      const result = await blueprintService.approveBlueprint({
+        projectId: String(req.params.projectId),
+        blueprintId: String(req.params.blueprintId),
+        workspaceId: req.workspaceId!,
+        userId: req.auth!.user.id,
+      });
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 );

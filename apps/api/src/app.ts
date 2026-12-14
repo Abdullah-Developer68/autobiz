@@ -41,6 +41,9 @@ export function createApp(): Express {
     void betterAuthHandler(req, res).catch(next);
   });
 
+  // Preserve raw bytes on QStash job webhooks so Receiver can verify HMAC signatures.
+  app.use("/api/internal/jobs/agent-run", express.raw({ type: "*/*", limit: "1mb" }));
+
   app.use(express.json({ limit: "1mb" }));
 
   // Public liveness endpoint.
