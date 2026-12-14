@@ -17,6 +17,8 @@
   "dependencies": {
     "@autobiz/schemas": "workspace:*",
     "@autobiz/types": "workspace:*",
+    "@langchain/core": "^1.5.4",
+    "@posthog/ai": "^8.24.6",
     "@upstash/qstash": "^2.13.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
@@ -28,8 +30,8 @@
     "helmet": "^9.0.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
-    "posthog-node": "^6.9.1",
     "postgres": "^4.3.0",
+    "posthog-node": "^6.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

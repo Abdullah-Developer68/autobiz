@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { queryClient } from "./db/client";
 import { logger } from "./lib/logger";
+import { telemetryService } from "./modules/telemetry/service";
 
 const app = createApp();
 
@@ -17,6 +18,8 @@ async function shutdown(signal: string) {
   logger.info({ signal }, "Shutting down API server");
   server.close(async () => {
     try {
+      // Flush queued PostHog events before the process exits.
+      await telemetryService.shutdown();
       await queryClient.end({ timeout: 5 });
     } finally {
       process.exit(0);
