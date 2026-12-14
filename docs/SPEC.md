@@ -55,7 +55,7 @@ fetching, caching, mutations), react-hook-form 7 + zod 4, better-auth (client), 
 **Testing:** vitest (unit + integration), supertest (Express integration), msw (mock OpenRouter),
 @playwright/test (Chromium only, end-to-end).
 
-**Mobile (later):** Expo SDK 55+ / React Native, NativeWind — shares `packages/*`.
+**Mobile (later):** Expo SDK 58 / React Native, NativeWind — shares `packages/*`.
 
 ---
 
