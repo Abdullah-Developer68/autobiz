@@ -8,7 +8,7 @@ import {
   StartAgentRunResponseSchema,
 } from "@autobiz/schemas";
 import type { Blueprint } from "@autobiz/types";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import request from "supertest";
@@ -17,13 +17,7 @@ import { OPENROUTER_BASE_URL } from "../ai/index";
 import { createApp } from "../app";
 import { env } from "../config/env";
 import { db, queryClient } from "../db/client";
-import {
-  auditLogs,
-  projects,
-  users,
-  workspaceMembers,
-  workspaces,
-} from "../db/schema/index";
+import { auditLogs, projects, users, workspaceMembers, workspaces } from "../db/schema/index";
 import { getAgentRunJobUrl, waitForInlineRun } from "../jobs/index";
 
 const hasDatabase = Boolean(env.DATABASE_URL);
@@ -93,7 +87,9 @@ const BLUEPRINT_V2: Blueprint = {
   ],
 };
 
-function parseSseFrames(body: string): Array<{ id: number; event: string; data: Record<string, unknown> }> {
+function parseSseFrames(
+  body: string,
+): Array<{ id: number; event: string; data: Record<string, unknown> }> {
   const frames: Array<{ id: number; event: string; data: Record<string, unknown> }> = [];
   const blocks = body.split("\n\n").filter((block) => block.trim().length > 0);
   for (const block of blocks) {
@@ -189,7 +185,9 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
                 object: "chat.completion.chunk",
                 created: Math.floor(Date.now() / 1000),
                 model: "nvidia/nemotron-3.5-super-vl:free",
-                choices: [{ index: 0, delta: { role: "assistant", content: token }, finish_reason: null }],
+                choices: [
+                  { index: 0, delta: { role: "assistant", content: token }, finish_reason: null },
+                ],
               };
               controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
             }
@@ -247,7 +245,8 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
             index: 0,
             message: {
               role: "assistant",
-              content: "Founder wants a bakery storefront app with pickup slots and order management.",
+              content:
+                "Founder wants a bakery storefront app with pickup slots and order management.",
             },
             finish_reason: "stop",
           },
@@ -272,7 +271,10 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
   let firstThreadId = "";
   let secondBlueprintId = "";
 
-  async function signUpAndGetCookies(name: string, email: string): Promise<{
+  async function signUpAndGetCookies(
+    name: string,
+    email: string,
+  ): Promise<{
     userId: string;
     cookies: string[];
   }> {
@@ -280,8 +282,7 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
       name,
       email,
       password,
-      termsAcceptedAt: new Date().toISOString(),
-      termsAcceptedIp: "127.0.0.1",
+      termsAccepted: true,
     });
     expect(res.status).toBe(200);
     const rawCookies = res.headers["set-cookie"];
@@ -353,6 +354,24 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     if (workspaceId) {
       await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
     }
+    // Sign-up also creates a personal workspace per user; remove those too.
+    const testUserIds = [editorUserId, viewerUserId].filter(Boolean);
+    if (testUserIds.length) {
+      const owned = await db
+        .select({ id: workspaceMembers.workspaceId })
+        .from(workspaceMembers)
+        .where(
+          and(inArray(workspaceMembers.userId, testUserIds), eq(workspaceMembers.role, "owner")),
+        );
+      if (owned.length) {
+        await db.delete(workspaces).where(
+          inArray(
+            workspaces.id,
+            owned.map((o) => o.id),
+          ),
+        );
+      }
+    }
     if (editorUserId) {
       await db.delete(users).where(eq(users.id, editorUserId));
     }
@@ -362,257 +381,239 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     await queryClient.end({ timeout: 5 });
   }, 30_000);
 
-  it(
-    "runs the full inline pipeline, persists v1 blueprint + events in order, and supersedes v1 on re-prompt",
-    async () => {
-      const startRes = await request(app)
-        .post(`/api/projects/${projectId}/runs`)
-        .set("Cookie", editorCookies)
-        .send({ prompt: "Build a neighborhood bakery storefront with pickup time slots" });
+  it("runs the full inline pipeline, persists v1 blueprint + events in order, and supersedes v1 on re-prompt", async () => {
+    const startRes = await request(app)
+      .post(`/api/projects/${projectId}/runs`)
+      .set("Cookie", editorCookies)
+      .send({ prompt: "Build a neighborhood bakery storefront with pickup time slots" });
 
-      expect(startRes.status).toBe(202);
-      expect(StartAgentRunResponseSchema.safeParse(startRes.body).success).toBe(true);
-      firstRunId = startRes.body.runId;
-      firstThreadId = startRes.body.threadId;
+    expect(startRes.status).toBe(202);
+    expect(StartAgentRunResponseSchema.safeParse(startRes.body).success).toBe(true);
+    firstRunId = startRes.body.runId;
+    firstThreadId = startRes.body.threadId;
 
-      await waitForInlineRun(firstRunId);
+    await waitForInlineRun(firstRunId);
 
-      // Verify OpenRouter fallback models array was sent on chat requests.
-      expect(observedChatPayloads.length).toBeGreaterThan(0);
-      const firstChatPayload = observedChatPayloads[0];
-      expect(Array.isArray(firstChatPayload?.models)).toBe(true);
-      expect((firstChatPayload?.models as string[]).length).toBeGreaterThanOrEqual(2);
+    // Verify OpenRouter fallback models array was sent on chat requests.
+    expect(observedChatPayloads.length).toBeGreaterThan(0);
+    const firstChatPayload = observedChatPayloads[0];
+    expect(Array.isArray(firstChatPayload?.models)).toBe(true);
+    expect((firstChatPayload?.models as string[]).length).toBeGreaterThanOrEqual(2);
 
-      // Verify SSE stream returns events in expected order: step..., blueprint, token..., done.
-      const sseRes = await request(app)
-        .get(`/api/runs/${firstRunId}/events`)
-        .set("Cookie", editorCookies);
+    // Verify SSE stream returns events in expected order: step..., blueprint, token..., done.
+    const sseRes = await request(app)
+      .get(`/api/runs/${firstRunId}/events`)
+      .set("Cookie", editorCookies);
 
-      expect(sseRes.status).toBe(200);
-      expect(sseRes.headers["content-type"]).toContain("text/event-stream");
+    expect(sseRes.status).toBe(200);
+    expect(sseRes.headers["content-type"]).toContain("text/event-stream");
 
-      const frames = parseSseFrames(sseRes.text);
-      const types = frames.map((f) => f.event);
-      expect(types[0]).toBe("step");
-      expect(types).toContain("blueprint");
-      expect(types).toContain("token");
-      expect(types[types.length - 1]).toBe("done");
+    const frames = parseSseFrames(sseRes.text);
+    const types = frames.map((f) => f.event);
+    expect(types[0]).toBe("step");
+    expect(types).toContain("blueprint");
+    expect(types).toContain("token");
+    expect(types[types.length - 1]).toBe("done");
 
-      const blueprintIdx = types.indexOf("blueprint");
-      const firstTokenIdx = types.indexOf("token");
-      const doneIdx = types.indexOf("done");
-      expect(blueprintIdx).toBeGreaterThan(0);
-      expect(firstTokenIdx).toBeGreaterThan(blueprintIdx);
-      expect(doneIdx).toBeGreaterThan(firstTokenIdx);
+    const blueprintIdx = types.indexOf("blueprint");
+    const firstTokenIdx = types.indexOf("token");
+    const doneIdx = types.indexOf("done");
+    expect(blueprintIdx).toBeGreaterThan(0);
+    expect(firstTokenIdx).toBeGreaterThan(blueprintIdx);
+    expect(doneIdx).toBeGreaterThan(firstTokenIdx);
 
-      // Verify version 1 blueprint persisted and project status updated to blueprint_ready.
-      const bpList1 = await request(app)
-        .get(`/api/projects/${projectId}/blueprints`)
-        .set("Cookie", editorCookies);
+    // Verify version 1 blueprint persisted and project status updated to blueprint_ready.
+    const bpList1 = await request(app)
+      .get(`/api/projects/${projectId}/blueprints`)
+      .set("Cookie", editorCookies);
 
-      expect(bpList1.status).toBe(200);
-      expect(ListBlueprintsResponseSchema.safeParse(bpList1.body).success).toBe(true);
-      expect(bpList1.body.blueprints).toHaveLength(1);
-      expect(bpList1.body.blueprints[0].version).toBe(1);
-      expect(bpList1.body.blueprints[0].status).toBe("draft");
+    expect(bpList1.status).toBe(200);
+    expect(ListBlueprintsResponseSchema.safeParse(bpList1.body).success).toBe(true);
+    expect(bpList1.body.blueprints).toHaveLength(1);
+    expect(bpList1.body.blueprints[0].version).toBe(1);
+    expect(bpList1.body.blueprints[0].status).toBe("draft");
 
-      // Verify chat threads and messages endpoints.
-      const threadsRes = await request(app)
-        .get(`/api/projects/${projectId}/threads`)
-        .set("Cookie", editorCookies);
-      expect(threadsRes.status).toBe(200);
-      expect(ListThreadsResponseSchema.safeParse(threadsRes.body).success).toBe(true);
-      expect(threadsRes.body.threads.some((t: { id: string }) => t.id === firstThreadId)).toBe(
-        true,
-      );
+    // Verify chat threads and messages endpoints.
+    const threadsRes = await request(app)
+      .get(`/api/projects/${projectId}/threads`)
+      .set("Cookie", editorCookies);
+    expect(threadsRes.status).toBe(200);
+    expect(ListThreadsResponseSchema.safeParse(threadsRes.body).success).toBe(true);
+    expect(threadsRes.body.threads.some((t: { id: string }) => t.id === firstThreadId)).toBe(true);
 
-      const messagesRes = await request(app)
-        .get(`/api/threads/${firstThreadId}/messages`)
-        .set("Cookie", editorCookies);
-      expect(messagesRes.status).toBe(200);
-      expect(ListMessagesResponseSchema.safeParse(messagesRes.body).success).toBe(true);
-      expect(messagesRes.body.messages.map((m: { role: string }) => m.role)).toEqual([
-        "user",
-        "assistant",
-      ]);
+    const messagesRes = await request(app)
+      .get(`/api/threads/${firstThreadId}/messages`)
+      .set("Cookie", editorCookies);
+    expect(messagesRes.status).toBe(200);
+    expect(ListMessagesResponseSchema.safeParse(messagesRes.body).success).toBe(true);
+    expect(messagesRes.body.messages.map((m: { role: string }) => m.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
 
-      // Re-prompt (FR4.4): generates version 2 and marks version 1 superseded.
-      const repromptRes = await request(app)
-        .post(`/api/projects/${projectId}/runs`)
-        .set("Cookie", editorCookies)
-        .send({
-          threadId: firstThreadId,
-          prompt: "Add a loyalty points program to the bakery storefront",
-        });
-
-      expect(repromptRes.status).toBe(202);
-      expect(repromptRes.body.threadId).toBe(firstThreadId);
-      await waitForInlineRun(repromptRes.body.runId);
-
-      // Verify the existing v1 blueprint was passed to the LLM during revision.
-      const structuredPayloads = observedChatPayloads.filter((p) => Boolean(p.response_format));
-      expect(structuredPayloads.length).toBeGreaterThanOrEqual(2);
-      const secondStructuredStr = JSON.stringify(structuredPayloads[1]);
-      expect(secondStructuredStr).toContain("SweetRise Bakery");
-
-      const bpList2 = await request(app)
-        .get(`/api/projects/${projectId}/blueprints`)
-        .set("Cookie", editorCookies);
-
-      expect(bpList2.status).toBe(200);
-      expect(bpList2.body.blueprints).toHaveLength(2);
-      const v2 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 2);
-      const v1 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 1);
-      expect(v2.status).toBe("draft");
-      expect(v1.status).toBe("superseded");
-      secondBlueprintId = v2.id;
-    },
-    90_000,
-  );
-
-  it(
-    "replays only newer SSE events after Last-Event-ID header and lastEventId query param",
-    async () => {
-      const fullRes = await request(app)
-        .get(`/api/runs/${firstRunId}/events`)
-        .set("Cookie", viewerCookies);
-
-      expect(fullRes.status).toBe(200);
-      const allFrames = parseSseFrames(fullRes.text);
-      expect(allFrames.length).toBeGreaterThan(5);
-
-      const pivotIndex = Math.floor(allFrames.length / 2);
-      const pivotId = allFrames[pivotIndex]!.id;
-      const expectedAfterIds = allFrames.slice(pivotIndex + 1).map((f) => f.id);
-
-      const headerRes = await request(app)
-        .get(`/api/runs/${firstRunId}/events`)
-        .set("Cookie", viewerCookies)
-        .set("Last-Event-ID", String(pivotId));
-
-      expect(headerRes.status).toBe(200);
-      const headerFrames = parseSseFrames(headerRes.text);
-      expect(headerFrames.map((f) => f.id)).toEqual(expectedAfterIds);
-      expect(headerFrames.every((f) => f.id > pivotId)).toBe(true);
-
-      const queryRes = await request(app)
-        .get(`/api/runs/${firstRunId}/events?lastEventId=${pivotId}`)
-        .set("Cookie", viewerCookies);
-
-      expect(queryRes.status).toBe(200);
-      const queryFrames = parseSseFrames(queryRes.text);
-      expect(queryFrames.map((f) => f.id)).toEqual(expectedAfterIds);
-    },
-    30_000,
-  );
-
-  it(
-    "enforces RBAC (ATC-16): viewer cannot start runs, create threads, or approve; editor can approve with audit log",
-    async () => {
-      const viewerRunRes = await request(app)
-        .post(`/api/projects/${projectId}/runs`)
-        .set("Cookie", viewerCookies)
-        .send({ prompt: "Unauthorized prompt from viewer" });
-      expect(viewerRunRes.status).toBe(403);
-
-      const viewerThreadRes = await request(app)
-        .post(`/api/projects/${projectId}/threads`)
-        .set("Cookie", viewerCookies)
-        .send({ title: "Viewer Thread" });
-      expect(viewerThreadRes.status).toBe(403);
-
-      const viewerApproveRes = await request(app)
-        .post(`/api/projects/${projectId}/blueprints/${secondBlueprintId}/approve`)
-        .set("Cookie", viewerCookies);
-      expect(viewerApproveRes.status).toBe(403);
-
-      // Viewer CAN read blueprints, threads, and messages.
-      const viewerBlueprintsRes = await request(app)
-        .get(`/api/projects/${projectId}/blueprints`)
-        .set("Cookie", viewerCookies);
-      expect(viewerBlueprintsRes.status).toBe(200);
-
-      // Editor CAN create threads and approve the blueprint.
-      const editorThreadRes = await request(app)
-        .post(`/api/projects/${projectId}/threads`)
-        .set("Cookie", editorCookies)
-        .send({ title: "Revision Discussion" });
-      expect(editorThreadRes.status).toBe(201);
-      expect(editorThreadRes.body.thread.title).toBe("Revision Discussion");
-
-      const approveRes = await request(app)
-        .post(`/api/projects/${projectId}/blueprints/${secondBlueprintId}/approve`)
-        .set("Cookie", editorCookies);
-
-      expect(approveRes.status).toBe(200);
-      expect(ApproveBlueprintResponseSchema.safeParse(approveRes.body).success).toBe(true);
-      expect(approveRes.body.blueprint.status).toBe("approved");
-      expect(approveRes.body.blueprint.approvedAt).not.toBeNull();
-      expect(approveRes.body.provisioning.status).toBe("queued");
-
-      const [updatedProject] = await db
-        .select({ status: projects.status })
-        .from(projects)
-        .where(eq(projects.id, projectId))
-        .limit(1);
-      expect(updatedProject?.status).toBe("approved");
-
-      const auditRows = await db
-        .select()
-        .from(auditLogs)
-        .where(
-          and(
-            eq(auditLogs.workspaceId, workspaceId),
-            eq(auditLogs.action, "blueprint.approved"),
-            eq(auditLogs.targetId, secondBlueprintId),
-          ),
-        );
-      expect(auditRows).toHaveLength(1);
-      expect(auditRows[0]?.actorId).toBe(editorUserId);
-    },
-    30_000,
-  );
-
-  it(
-    "verifies QStash raw-body HMAC signature and treats duplicate deliveries idempotently",
-    async () => {
-      const payloadObj = {
-        runId: firstRunId,
-        projectId,
+    // Re-prompt (FR4.4): generates version 2 and marks version 1 superseded.
+    const repromptRes = await request(app)
+      .post(`/api/projects/${projectId}/runs`)
+      .set("Cookie", editorCookies)
+      .send({
         threadId: firstThreadId,
-        workspaceId,
-        userId: editorUserId,
-        prompt: "Duplicate QStash delivery",
-      };
-      const rawBody = JSON.stringify(payloadObj);
+        prompt: "Add a loyalty points program to the bakery storefront",
+      });
 
-      const missingSigRes = await request(app)
-        .post("/api/internal/jobs/agent-run")
-        .set("Content-Type", "application/json")
-        .send(rawBody);
-      expect(missingSigRes.status).toBe(401);
+    expect(repromptRes.status).toBe(202);
+    expect(repromptRes.body.threadId).toBe(firstThreadId);
+    await waitForInlineRun(repromptRes.body.runId);
 
-      const badSigRes = await request(app)
-        .post("/api/internal/jobs/agent-run")
-        .set("Content-Type", "application/json")
-        .set("Upstash-Signature", "invalid.jwt.signature")
-        .send(rawBody);
-      expect(badSigRes.status).toBe(401);
+    // Verify the existing v1 blueprint was passed to the LLM during revision.
+    const structuredPayloads = observedChatPayloads.filter((p) => Boolean(p.response_format));
+    expect(structuredPayloads.length).toBeGreaterThanOrEqual(2);
+    const secondStructuredStr = JSON.stringify(structuredPayloads[1]);
+    expect(secondStructuredStr).toContain("SweetRise Bakery");
 
-      const validSig = signQStashBody(rawBody, getAgentRunJobUrl(), testSigningKey);
-      const callsBefore = structuredCallCount;
+    const bpList2 = await request(app)
+      .get(`/api/projects/${projectId}/blueprints`)
+      .set("Cookie", editorCookies);
 
-      const validRes = await request(app)
-        .post("/api/internal/jobs/agent-run")
-        .set("Content-Type", "application/json")
-        .set("Upstash-Signature", validSig)
-        .send(rawBody);
+    expect(bpList2.status).toBe(200);
+    expect(bpList2.body.blueprints).toHaveLength(2);
+    const v2 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 2);
+    const v1 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 1);
+    expect(v2.status).toBe("draft");
+    expect(v1.status).toBe("superseded");
+    secondBlueprintId = v2.id;
+  }, 90_000);
 
-      expect(validRes.status).toBe(200);
-      expect(validRes.body).toEqual({ ok: true, runId: firstRunId });
-      // Already-succeeded run must not re-invoke the LLM.
-      expect(structuredCallCount).toBe(callsBefore);
-    },
-    30_000,
-  );
+  it("replays only newer SSE events after Last-Event-ID header and lastEventId query param", async () => {
+    const fullRes = await request(app)
+      .get(`/api/runs/${firstRunId}/events`)
+      .set("Cookie", viewerCookies);
+
+    expect(fullRes.status).toBe(200);
+    const allFrames = parseSseFrames(fullRes.text);
+    expect(allFrames.length).toBeGreaterThan(5);
+
+    const pivotIndex = Math.floor(allFrames.length / 2);
+    const pivotId = allFrames[pivotIndex]!.id;
+    const expectedAfterIds = allFrames.slice(pivotIndex + 1).map((f) => f.id);
+
+    const headerRes = await request(app)
+      .get(`/api/runs/${firstRunId}/events`)
+      .set("Cookie", viewerCookies)
+      .set("Last-Event-ID", String(pivotId));
+
+    expect(headerRes.status).toBe(200);
+    const headerFrames = parseSseFrames(headerRes.text);
+    expect(headerFrames.map((f) => f.id)).toEqual(expectedAfterIds);
+    expect(headerFrames.every((f) => f.id > pivotId)).toBe(true);
+
+    const queryRes = await request(app)
+      .get(`/api/runs/${firstRunId}/events?lastEventId=${pivotId}`)
+      .set("Cookie", viewerCookies);
+
+    expect(queryRes.status).toBe(200);
+    const queryFrames = parseSseFrames(queryRes.text);
+    expect(queryFrames.map((f) => f.id)).toEqual(expectedAfterIds);
+  }, 30_000);
+
+  it("enforces RBAC (ATC-16): viewer cannot start runs, create threads, or approve; editor can approve with audit log", async () => {
+    const viewerRunRes = await request(app)
+      .post(`/api/projects/${projectId}/runs`)
+      .set("Cookie", viewerCookies)
+      .send({ prompt: "Unauthorized prompt from viewer" });
+    expect(viewerRunRes.status).toBe(403);
+
+    const viewerThreadRes = await request(app)
+      .post(`/api/projects/${projectId}/threads`)
+      .set("Cookie", viewerCookies)
+      .send({ title: "Viewer Thread" });
+    expect(viewerThreadRes.status).toBe(403);
+
+    const viewerApproveRes = await request(app)
+      .post(`/api/projects/${projectId}/blueprints/${secondBlueprintId}/approve`)
+      .set("Cookie", viewerCookies);
+    expect(viewerApproveRes.status).toBe(403);
+
+    // Viewer CAN read blueprints, threads, and messages.
+    const viewerBlueprintsRes = await request(app)
+      .get(`/api/projects/${projectId}/blueprints`)
+      .set("Cookie", viewerCookies);
+    expect(viewerBlueprintsRes.status).toBe(200);
+
+    // Editor CAN create threads and approve the blueprint.
+    const editorThreadRes = await request(app)
+      .post(`/api/projects/${projectId}/threads`)
+      .set("Cookie", editorCookies)
+      .send({ title: "Revision Discussion" });
+    expect(editorThreadRes.status).toBe(201);
+    expect(editorThreadRes.body.thread.title).toBe("Revision Discussion");
+
+    const approveRes = await request(app)
+      .post(`/api/projects/${projectId}/blueprints/${secondBlueprintId}/approve`)
+      .set("Cookie", editorCookies);
+
+    expect(approveRes.status).toBe(200);
+    expect(ApproveBlueprintResponseSchema.safeParse(approveRes.body).success).toBe(true);
+    expect(approveRes.body.blueprint.status).toBe("approved");
+    expect(approveRes.body.blueprint.approvedAt).not.toBeNull();
+    expect(approveRes.body.provisioning.status).toBe("queued");
+
+    const [updatedProject] = await db
+      .select({ status: projects.status })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .limit(1);
+    expect(updatedProject?.status).toBe("approved");
+
+    const auditRows = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.workspaceId, workspaceId),
+          eq(auditLogs.action, "blueprint.approved"),
+          eq(auditLogs.targetId, secondBlueprintId),
+        ),
+      );
+    expect(auditRows).toHaveLength(1);
+    expect(auditRows[0]?.actorId).toBe(editorUserId);
+  }, 30_000);
+
+  it("verifies QStash raw-body HMAC signature and treats duplicate deliveries idempotently", async () => {
+    const payloadObj = {
+      runId: firstRunId,
+      projectId,
+      threadId: firstThreadId,
+      workspaceId,
+      userId: editorUserId,
+      prompt: "Duplicate QStash delivery",
+    };
+    const rawBody = JSON.stringify(payloadObj);
+
+    const missingSigRes = await request(app)
+      .post("/api/internal/jobs/agent-run")
+      .set("Content-Type", "application/json")
+      .send(rawBody);
+    expect(missingSigRes.status).toBe(401);
+
+    const badSigRes = await request(app)
+      .post("/api/internal/jobs/agent-run")
+      .set("Content-Type", "application/json")
+      .set("Upstash-Signature", "invalid.jwt.signature")
+      .send(rawBody);
+    expect(badSigRes.status).toBe(401);
+
+    const validSig = signQStashBody(rawBody, getAgentRunJobUrl(), testSigningKey);
+    const callsBefore = structuredCallCount;
+
+    const validRes = await request(app)
+      .post("/api/internal/jobs/agent-run")
+      .set("Content-Type", "application/json")
+      .set("Upstash-Signature", validSig)
+      .send(rawBody);
+
+    expect(validRes.status).toBe(200);
+    expect(validRes.body).toEqual({ ok: true, runId: firstRunId });
+    // Already-succeeded run must not re-invoke the LLM.
+    expect(structuredCallCount).toBe(callsBefore);
+  }, 30_000);
 });
