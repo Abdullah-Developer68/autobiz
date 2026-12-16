@@ -1,39 +1,116 @@
-// Owner-only append-only workspace audit log table with action filter and JSON export.
+// Owner-only workspace audit log card matching ui_settings.png with real entries and JSON export.
 "use client";
 
-import { useAuditLogs } from "@autobiz/api-client";
-import { Download, RefreshCw, Search, ShieldAlert } from "lucide-react";
+import { useAuditLogs, useWorkspaceMembers } from "@autobiz/api-client";
+import type { AuditLog, WorkspaceMember } from "@autobiz/types";
+import { Download, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatShortTimestamp } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
-import { useAuditActionFilter, useSettingsActions } from "@/stores/settings";
 
-function summarizeMetadata(metadata: Record<string, unknown>): string {
-  const entries = Object.entries(metadata);
-  if (entries.length === 0) return "—";
-  return entries.map(([k, v]) => `${k}: ${String(v)}`).join(" · ");
+function formatAuditTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const now = new Date();
+  const diffDays = Math.floor((now.getTime() - date.getTime()) / 86_400_000);
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (sameDay) {
+    const h = date.getHours();
+    const m = String(date.getMinutes()).padStart(2, "0");
+    return `Today ${h}:${m}`;
+  }
+  if (diffDays === 1) return "Yesterday";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function formatShortName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? "User";
+  return `${parts[0]} ${parts[parts.length - 1]![0]}.`;
+}
+
+function resolveActorLabel(
+  log: AuditLog,
+  members: ReadonlyArray<WorkspaceMember>,
+  currentUserId?: string,
+  currentUserName?: string,
+): string {
+  if (log.action === "blueprint.generated") return "Byte";
+  if (!log.actorId) return "System";
+  const found = members.find((m) => m.userId === log.actorId);
+  if (found) return formatShortName(found.user.name);
+  if (currentUserId && log.actorId === currentUserId && currentUserName) {
+    return formatShortName(currentUserName);
+  }
+  return "Member";
+}
+
+function describeAuditEvent(log: AuditLog): string {
+  const meta = log.metadata;
+  switch (log.action) {
+    case "blueprint.generated": {
+      const project = typeof meta.project === "string" ? meta.project : "project";
+      const version = meta.version !== undefined ? ` (v${String(meta.version)})` : "";
+      return `Generated blueprint for ${project}${version}`;
+    }
+    case "blueprint.approved": {
+      const project = typeof meta.project === "string" ? meta.project : "project";
+      const version = meta.version !== undefined ? ` (v${String(meta.version)})` : "";
+      return `Approved ${project} blueprint${version}`;
+    }
+    case "credential.created": {
+      const provider = typeof meta.provider === "string" ? meta.provider : "API";
+      return `Added the ${provider} API key`;
+    }
+    case "credential.deleted": {
+      const provider = typeof meta.provider === "string" ? meta.provider : "API";
+      return `Revoked the ${provider} API key`;
+    }
+    case "member.invited": {
+      const email = typeof meta.email === "string" ? meta.email : "a member";
+      const role = typeof meta.role === "string" ? ` as ${meta.role}` : "";
+      return `Invited ${email}${role}`;
+    }
+    case "member.role_updated": {
+      const role = typeof meta.role === "string" ? meta.role : "member";
+      return `Updated member role to ${role}`;
+    }
+    case "member.removed":
+      return "Removed a workspace member";
+    case "project.created": {
+      const name = typeof meta.name === "string" ? meta.name : "project";
+      return `Created project ${name}`;
+    }
+    default: {
+      const details = Object.entries(meta)
+        .map(([k, v]) => `${k}: ${String(v)}`)
+        .join(" · ");
+      return details ? `${log.action} (${details})` : log.action.replaceAll(".", " ");
+    }
+  }
 }
 
 export function AuditLogSection() {
-  const { workspace, isOwner } = useActiveWorkspace();
-  const actionFilter = useAuditActionFilter();
-  const { auditFilterChanged } = useSettingsActions();
-
-  const logsQuery = useAuditLogs(
-    isOwner ? workspace?.id : null,
-    actionFilter.trim() ? { limit: 100, action: actionFilter.trim() } : { limit: 100 },
-  );
+  const { workspace, user, isOwner } = useActiveWorkspace();
+  const logsQuery = useAuditLogs(isOwner ? workspace?.id : null, { limit: 100 });
+  const membersQuery = useWorkspaceMembers(isOwner ? workspace?.id : null);
 
   if (!isOwner) {
     return (
-      <div className="rounded-[16px] border border-ab-line bg-ab-surface p-6">
+      <div
+        id="audit-log-card"
+        className="rounded-[14px] border border-ab-line bg-ab-surface p-[14px]"
+      >
         <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-ab-warning" aria-hidden="true" />
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-ab-warning" aria-hidden="true" />
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-ab-ink">Audit log</h2>
-            <p className="text-sm text-ab-muted">
-              Only workspace owners can inspect the append-only workspace audit trail.
+            <h2 className="text-[14px] font-semibold text-ab-ink">Audit log</h2>
+            <p className="text-[12px] text-ab-muted">
+              Only workspace owners can inspect or export the append-only workspace audit trail.
             </p>
           </div>
         </div>
@@ -42,6 +119,7 @@ export function AuditLogSection() {
   }
 
   const logs = logsQuery.data?.logs ?? [];
+  const members = membersQuery.data?.members ?? [];
 
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(logs, null, 2)], { type: "application/json" });
@@ -54,97 +132,56 @@ export function AuditLogSection() {
   };
 
   return (
-    <div className="rounded-[16px] border border-ab-line bg-ab-surface p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-ab-ink">Audit log</h2>
-          <p className="mt-0.5 text-xs text-ab-muted">
-            Append-only history of member, vault, project, and blueprint approval events.
-          </p>
-        </div>
+    <div
+      id="audit-log-card"
+      className="flex w-full flex-col rounded-[14px] border border-ab-line bg-ab-surface px-[14px] py-[12px]"
+    >
+      <div className="flex w-full items-center gap-[10px] pb-[8px]">
+        <h2 className="text-[14px] font-semibold text-ab-ink">Audit log</h2>
+        <span className="text-[11px] text-ab-gray">Kept for 90 days</span>
+        <span className="flex-1" />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ab-gray"
-            />
-            <input
-              type="text"
-              value={actionFilter}
-              onChange={(e) => auditFilterChanged(e.target.value)}
-              placeholder="Filter action..."
-              aria-label="Filter audit actions"
-              className="h-8 w-44 rounded-full border border-ab-line bg-ab-bg pl-8 pr-3 text-xs text-ab-ink placeholder:text-ab-gray focus:border-ab-accent focus:outline-none"
-            />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void logsQuery.refetch()}
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            <span>Refresh</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={logs.length === 0}
-            onClick={handleExportJson}
-          >
-            <Download className="size-3.5" aria-hidden="true" />
-            <span>Export JSON</span>
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          disabled={logs.length === 0}
+          onClick={handleExportJson}
+          className="h-[28px] gap-[6px] px-[12px] text-[12px]"
+        >
+          <Download className="size-[14px]" aria-hidden="true" />
+          <span>Export JSON</span>
+        </Button>
       </div>
 
       {logsQuery.isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
+        <div className="space-y-2 border-t border-ab-line pt-2.5">
+          <Skeleton className="h-7 rounded-[8px]" />
+          <Skeleton className="h-7 rounded-[8px]" />
+          <Skeleton className="h-7 rounded-[8px]" />
         </div>
       ) : logs.length === 0 ? (
-        <p className="py-8 text-center text-xs text-ab-muted">
-          No audit events recorded for this filter.
+        <p className="border-t border-ab-line py-6 text-center text-[12px] text-ab-muted">
+          No audit events recorded yet.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-ab-line text-[11px] font-medium text-ab-gray">
-                <th className="pb-2.5 pr-4">Time</th>
-                <th className="pb-2.5 pr-4">Action</th>
-                <th className="pb-2.5 pr-4">Target</th>
-                <th className="pb-2.5">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ab-line">
-              {logs.map((log) => (
-                <tr key={log.id} className="text-ab-body">
-                  <td className="whitespace-nowrap py-3 pr-4 text-ab-muted">
-                    {formatShortTimestamp(log.timestamp)}
-                  </td>
-                  <td className="whitespace-nowrap py-3 pr-4">
-                    <span className="rounded-full border border-ab-line bg-ab-bg px-2.5 py-0.5 font-mono text-[11px] text-ab-ink">
-                      {log.action}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap py-3 pr-4 font-mono text-[11px] text-ab-muted">
-                    {log.targetType}
-                    {log.targetId ? ` · ${log.targetId.slice(0, 8)}` : ""}
-                  </td>
-                  <td className="max-w-[300px] truncate py-3 text-ab-muted">
-                    {summarizeMetadata(log.metadata)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex w-full flex-col">
+          {logs.map((log) => (
+            <div
+              key={log.id}
+              className="flex w-full items-center gap-[10px] border-t border-ab-line py-[9px]"
+            >
+              <span className="w-[110px] shrink-0 whitespace-nowrap text-[12px] text-ab-gray">
+                {formatAuditTime(log.timestamp)}
+              </span>
+              <span className="w-[100px] shrink-0 truncate text-[12px] font-medium text-ab-ink">
+                {resolveActorLabel(log, members, user?.id, user?.name)}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[12px] text-ab-body">
+                {describeAuditEvent(log)}
+              </span>
+            </div>
+          ))}
         </div>
       )}
     </div>

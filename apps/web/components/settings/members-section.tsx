@@ -1,4 +1,4 @@
-// Owner-only workspace members & invitations manager (invite, change role, remove).
+// Owner-only full Members & roles management view (invite, change role, remove, pending invites).
 "use client";
 
 import {
@@ -12,14 +12,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Mail, ShieldAlert, Trash2, UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { InputWithIcon } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatFutureTime, getInitials } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { useToastActions } from "@/stores/toast";
 
-const ROLE_OPTIONS: WorkspaceRole[] = ["owner", "editor", "viewer"];
+const ROLE_OPTIONS: ReadonlyArray<WorkspaceRole> = ["owner", "editor", "viewer"];
 
 export function MembersSection() {
   const { workspace, user, isOwner } = useActiveWorkspace();
@@ -38,15 +38,25 @@ export function MembersSection() {
 
   if (!isOwner) {
     return (
-      <div className="rounded-[16px] border border-ab-line bg-ab-surface p-6">
-        <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-ab-warning" aria-hidden="true" />
-          <div className="space-y-1">
-            <h2 className="text-base font-semibold text-ab-ink">Members &amp; roles</h2>
-            <p className="text-sm text-ab-muted">
-              Only workspace owners can view invitations, invite new collaborators, or modify member
-              roles. Your current role is <span className="font-medium capitalize text-ab-ink">{workspace?.role}</span>.
-            </p>
+      <div className="flex flex-col gap-[16px]">
+        <div className="flex flex-col gap-[4px]">
+          <h1 className="text-[20px] font-semibold leading-normal text-ab-ink">
+            Members &amp; roles
+          </h1>
+          <p className="text-[13px] text-ab-muted">
+            Manage who has Owner, Editor, or Viewer access to this workspace.
+          </p>
+        </div>
+        <div className="rounded-[14px] border border-ab-line bg-ab-surface p-[16px]">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-ab-warning" aria-hidden="true" />
+            <div className="space-y-1">
+              <h2 className="text-[14px] font-semibold text-ab-ink">Owner access required</h2>
+              <p className="text-[12px] text-ab-muted">
+                Only workspace owners can invite collaborators or modify roles. Your current role is{" "}
+                <span className="font-medium capitalize text-ab-ink">{workspace?.role}</span>.
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -97,46 +107,50 @@ export function MembersSection() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Invite card */}
-      <div className="rounded-[16px] border border-ab-line bg-ab-surface p-5">
-        <div className="mb-4">
-          <h2 className="text-base font-semibold text-ab-ink">Invite collaborator</h2>
-          <p className="mt-0.5 text-xs text-ab-muted">
-            Assign Owner, Editor, or Viewer permissions for {workspace?.name}.
+    <div className="flex w-full flex-col gap-[16px]">
+      <div className="flex flex-col gap-[4px]">
+        <h1 className="text-[20px] font-semibold leading-normal text-ab-ink">
+          Members &amp; roles
+        </h1>
+        <p className="text-[13px] text-ab-muted">
+          Assign Owner, Editor, or Viewer permissions for {workspace?.name ?? "your workspace"}.
+        </p>
+      </div>
+
+      <div className="rounded-[14px] border border-ab-line bg-ab-surface p-[14px]">
+        <div className="mb-3">
+          <h2 className="text-[14px] font-semibold text-ab-ink">Invite collaborator</h2>
+          <p className="mt-0.5 text-[12px] text-ab-muted">
+            Send a workspace invitation with scoped project permissions.
           </p>
         </div>
 
-        <form onSubmit={handleInvite} className="flex flex-wrap items-start gap-3">
+        <form onSubmit={handleInvite} className="flex flex-wrap items-start gap-[10px]">
           <div className="min-w-[220px] flex-1 space-y-1">
             <label htmlFor="invite-email" className="sr-only">
               Collaborator email
             </label>
-            <div className="relative">
-              <Mail
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ab-gray"
-              />
-              <Input
-                id="invite-email"
-                type="email"
-                placeholder="teammate@company.com"
-                className="pl-10"
-                {...form.register("email")}
-              />
-            </div>
+            <InputWithIcon
+              id="invite-email"
+              type="email"
+              icon={<Mail aria-hidden="true" />}
+              placeholder="teammate@company.com"
+              {...form.register("email")}
+            />
             {form.formState.errors.email && (
-              <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+              <p className="text-[12px] text-ab-status-pink">
+                {form.formState.errors.email.message}
+              </p>
             )}
           </div>
 
-          <div className="space-y-1">
+          <div>
             <label htmlFor="invite-role" className="sr-only">
               Role
             </label>
             <select
               id="invite-role"
-              className="h-10 rounded-[11px] border border-ab-line bg-ab-bg px-3 text-sm capitalize text-ab-ink focus:border-ab-accent focus:outline-none"
+              className="h-[42px] rounded-[11px] border border-ab-input-line bg-ab-surface px-3.5 text-[13px] capitalize text-ab-ink outline-none focus:border-ab-chip-selected"
               {...form.register("role")}
             >
               {ROLE_OPTIONS.map((r) => (
@@ -147,7 +161,7 @@ export function MembersSection() {
             </select>
           </div>
 
-          <Button type="submit" disabled={inviteMutation.isPending} className="h-10 px-5">
+          <Button type="submit" disabled={inviteMutation.isPending} className="h-[42px] px-5">
             {inviteMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
@@ -158,39 +172,36 @@ export function MembersSection() {
         </form>
       </div>
 
-      {/* Active members list */}
-      <div className="rounded-[16px] border border-ab-line bg-ab-surface p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-ab-ink">Members</h3>
-            <p className="text-xs text-ab-muted">{members.length} active workspace members</p>
-          </div>
+      <div className="rounded-[14px] border border-ab-line bg-ab-surface px-[14px] py-[12px]">
+        <div className="pb-[8px]">
+          <h2 className="text-[14px] font-semibold text-ab-ink">Active members</h2>
+          <p className="text-[11px] text-ab-gray">{members.length} members in this workspace</p>
         </div>
 
         {membersQuery.isLoading ? (
-          <div className="space-y-2.5">
-            <Skeleton className="h-12" />
-            <Skeleton className="h-12" />
+          <div className="space-y-2 border-t border-ab-line pt-2.5">
+            <Skeleton className="h-11 rounded-[10px]" />
+            <Skeleton className="h-11 rounded-[10px]" />
           </div>
         ) : (
-          <div className="divide-y divide-ab-line">
+          <div className="flex flex-col">
             {members.map((member) => {
               const isSelf = member.userId === user?.id;
               return (
                 <div
                   key={member.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-ab-line py-[10px]"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-ab-line bg-ab-soft text-xs font-semibold text-ab-ink">
+                  <div className="flex min-w-0 items-center gap-[10px]">
+                    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-ab-ring text-[11px] font-semibold text-ab-ink">
                       {getInitials(member.user.name)}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-ab-ink">
+                      <p className="truncate text-[13px] font-medium text-ab-ink">
                         {member.user.name}
-                        {isSelf && <span className="ml-1.5 text-xs text-ab-gray">(You)</span>}
+                        {isSelf && <span className="ml-1.5 text-[11px] text-ab-gray">(You)</span>}
                       </p>
-                      <p className="truncate text-xs text-ab-muted">{member.user.email}</p>
+                      <p className="truncate text-[11px] text-ab-muted">{member.user.email}</p>
                     </div>
                   </div>
 
@@ -205,7 +216,7 @@ export function MembersSection() {
                       onChange={(e) =>
                         void handleRoleChange(member.id, e.target.value as WorkspaceRole)
                       }
-                      className="h-8 rounded-full border border-ab-line bg-ab-bg px-3 text-xs capitalize text-ab-ink focus:border-ab-accent focus:outline-none disabled:opacity-60"
+                      className="h-[28px] rounded-full border border-ab-line bg-ab-bg px-3 text-[11px] font-medium capitalize text-ab-body outline-none focus:border-ab-border-strong disabled:opacity-60"
                     >
                       {ROLE_OPTIONS.map((r) => (
                         <option key={r} value={r}>
@@ -218,11 +229,11 @@ export function MembersSection() {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon-xs"
                         aria-label={`Remove ${member.user.name}`}
                         disabled={removeMutation.isPending}
                         onClick={() => void handleRemove(member.id, member.user.name)}
-                        className="text-ab-muted hover:text-destructive"
+                        className="text-ab-muted hover:text-ab-status-pink"
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
                       </Button>
@@ -235,15 +246,14 @@ export function MembersSection() {
         )}
       </div>
 
-      {/* Pending invitations */}
       {invitations.length > 0 && (
-        <div className="rounded-[16px] border border-ab-line bg-ab-surface p-5">
-          <h3 className="mb-3 text-sm font-semibold text-ab-ink">Pending invitations</h3>
-          <div className="divide-y divide-ab-line">
+        <div className="rounded-[14px] border border-ab-line bg-ab-surface px-[14px] py-[12px]">
+          <h2 className="pb-[8px] text-[14px] font-semibold text-ab-ink">Pending invitations</h2>
+          <div className="flex flex-col">
             {invitations.map((invite) => (
               <div
                 key={invite.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs first:pt-0 last:pb-0"
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-ab-line py-[9px] text-[12px]"
               >
                 <div>
                   <p className="font-medium text-ab-ink">{invite.email}</p>
@@ -252,10 +262,10 @@ export function MembersSection() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full border border-ab-line bg-ab-soft px-2.5 py-0.5 capitalize text-ab-body">
+                  <span className="rounded-full border border-ab-line bg-ab-soft px-2.5 py-0.5 text-[11px] capitalize text-ab-body">
                     {invite.role}
                   </span>
-                  <StatusPill label={invite.status} tone="warning" />
+                  <StatusPill label={invite.status} tone="orange" />
                 </div>
               </div>
             ))}
