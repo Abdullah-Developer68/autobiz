@@ -3,6 +3,7 @@ packages:
   - "packages/*"
 allowBuilds:
   core-js: false
+  protobufjs: false
   esbuild: true
 minimumReleaseAgeExclude:
   - "@posthog/core@1.73.2"
