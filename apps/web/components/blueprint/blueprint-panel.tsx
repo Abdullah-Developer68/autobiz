@@ -2,7 +2,7 @@
 // 3-column Pages & routes / Data tables / Roles & access cards, and bottom change/approve bar.
 "use client";
 
-import { useApproveBlueprint, useBlueprints, useProject } from "@autobiz/api-client";
+import { useBlueprints, useProject } from "@autobiz/api-client";
 import type { BlueprintPage, BlueprintRecord, BlueprintStatus } from "@autobiz/types";
 import {
   ArrowUp,
@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useAgentRunner } from "@/lib/use-agent-runner";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
+import { useApproveAndBuild } from "@/lib/use-approve-and-build";
 import { cn } from "@/lib/utils";
 import {
   useBlueprintActions,
@@ -30,9 +31,7 @@ import {
   useLiveBlueprint,
   useSelectedBlueprintId,
 } from "@/stores/blueprint";
-import { useActiveThreadId } from "@/stores/chat";
 import { useActiveProjectId } from "@/stores/project";
-import { useToastActions } from "@/stores/toast";
 
 function getBlueprintStatusMeta(status: BlueprintStatus): {
   label: string;
@@ -90,16 +89,14 @@ export function BlueprintPanel() {
   const revisionInput = useBlueprintRevisionInput();
   const { blueprintVersionSelected, revisionInputChanged, revisionSubmitted } =
     useBlueprintActions();
-  const { toastPushed } = useToastActions();
   const { canEdit } = useActiveWorkspace();
-  const { submitPrompt, followRun, isRunning } = useAgentRunner();
-  const activeThreadId = useActiveThreadId();
+  const { submitPrompt, isRunning } = useAgentRunner();
+  const { approveAndBuild, isPending: approvePending } = useApproveAndBuild(projectId);
 
   const [compareOpen, setCompareOpen] = useState(true);
 
   const projectQuery = useProject(projectId);
   const blueprintsQuery = useBlueprints(projectId);
-  const approveMutation = useApproveBlueprint(projectId ?? "");
 
   // Merge live streamed blueprint with persisted versions sorted newest first.
   const versions: BlueprintRecord[] = useMemo(() => {
@@ -140,33 +137,7 @@ export function BlueprintPanel() {
 
   const handleApprove = async () => {
     if (!activeBlueprint || !canEdit) return;
-    try {
-      const result = await approveMutation.mutateAsync({
-        blueprintId: activeBlueprint.id,
-        threadId: activeThreadId ?? undefined,
-      });
-      const { provisioning } = result;
-      toastPushed({
-        title: `Blueprint v${result.blueprint.version} approved`,
-        description: provisioning.message,
-        variant: provisioning.status === "failed" ? "error" : "success",
-      });
-      // The website build streams into the chat and the Code / Preview tabs
-      if (provisioning.runId && provisioning.threadId) {
-        followRun({
-          runId: provisioning.runId,
-          threadId: provisioning.threadId,
-          prompt: `Build the website from blueprint v${result.blueprint.version}`,
-          kind: "build",
-        });
-      }
-    } catch (err) {
-      toastPushed({
-        title: "Could not approve blueprint",
-        description: err instanceof Error ? err.message : undefined,
-        variant: "error",
-      });
-    }
+    await approveAndBuild(activeBlueprint);
   };
 
   const handleRevisionSubmit = (e: FormEvent) => {
@@ -224,7 +195,7 @@ export function BlueprintPanel() {
   const statusMeta = getBlueprintStatusMeta(activeBlueprint.status);
   const isApproved = activeBlueprint.status === "approved";
   const isSuperseded = activeBlueprint.status === "superseded";
-  const approveDisabled = !canEdit || isRunning || isSuperseded || approveMutation.isPending;
+  const approveDisabled = !canEdit || isRunning || isSuperseded || approvePending;
 
   return (
     <section
@@ -447,7 +418,7 @@ export function BlueprintPanel() {
             onClick={() => void handleApprove()}
             className="inline-flex h-[44px] items-center gap-2 rounded-full bg-ab-accent px-5 text-[14px] font-semibold text-[#111111] transition-colors hover:bg-ab-accent/90 disabled:opacity-50"
           >
-            {approveMutation.isPending ? (
+            {approvePending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
               <Wrench className="size-4" aria-hidden="true" />

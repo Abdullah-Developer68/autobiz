@@ -100,9 +100,9 @@ export function useAgentRunner() {
         },
         onBlueprint: (payload) => {
           blueprintReceivedFromStream(projectId, payload, input.prompt);
-          // A new blueprint version opens the preview panel on the Blueprint tab for review
+          // A new blueprint opens the Preview tab, which offers Approve and build
           builderPanelModeChanged("split");
-          previewTabSelected("blueprint");
+          previewTabSelected("preview");
           void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
         },

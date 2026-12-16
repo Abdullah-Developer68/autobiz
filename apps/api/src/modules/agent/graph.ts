@@ -414,13 +414,23 @@ async function replyNode(state: GraphState): Promise<Partial<GraphState>> {
     // Ignore optional metadata lookup errors after text stream completes.
   }
 
-  const finalContent =
-    fullReply.trim() ||
-    `Created blueprint v${state.blueprintVersion} for ${state.validatedBlueprint.appName}. Review the blueprint panel and approve when ready.`;
+  const trimmedReply = fullReply.trim();
+  let finalContent: string;
 
-  if (fullReply.trim().length === 0) {
+  if (trimmedReply.length === 0) {
+    // Fallback reply stays templated; no approval sentence is appended to it
+    finalContent = `Created blueprint v${state.blueprintVersion} for ${state.validatedBlueprint.appName}. Review the blueprint panel and approve when ready.`;
     await appendAndEmitRunEvent(state.runId, "token", {
       token: finalContent,
+      messageId,
+    });
+  } else {
+    // Fixed sentence after the model reply, streamed as one more token
+    const approvalSentence =
+      "\n\nApprove the blueprint (Approve and build) and I will build the live site.";
+    finalContent = `${trimmedReply}${approvalSentence}`;
+    await appendAndEmitRunEvent(state.runId, "token", {
+      token: approvalSentence,
       messageId,
     });
   }

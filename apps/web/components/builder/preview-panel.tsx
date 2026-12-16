@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronsRight,
   CodeXml,
-  Database,
   Globe,
   Laptop,
   Layers,
@@ -24,12 +23,16 @@ import {
   Tablet,
   type LucideIcon,
 } from "lucide-react";
+import { useMemo } from "react";
 import { BlueprintPanel } from "@/components/blueprint";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { previewSrc } from "@/lib/preview";
 import { useIsSampleProject } from "@/lib/sample/builder";
 import { useModuleToast } from "@/lib/sample/modules";
+import { useAgentRunner } from "@/lib/use-agent-runner";
+import { useActiveWorkspace } from "@/lib/use-active-workspace";
+import { useApproveAndBuild } from "@/lib/use-approve-and-build";
 import { cn } from "@/lib/utils";
 import { useLiveBlueprint } from "@/stores/blueprint";
 import {
@@ -81,6 +84,9 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
   const moduleToast = useModuleToast();
   const isSample = useIsSampleProject(projectId);
   const liveBlueprint = useLiveBlueprint();
+  const { canEdit } = useActiveWorkspace();
+  const { isRunning } = useAgentRunner();
+  const { approveAndBuild, isPending: approvePending } = useApproveAndBuild(projectId);
 
   const projectQuery = useProject(projectId);
   const blueprintsQuery = useBlueprints(projectId);
@@ -94,6 +100,17 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
       projectQuery.data?.latestBlueprint?.status === "approved" ||
       blueprintsQuery.data?.blueprints.some((b) => b.status === "approved"),
   );
+
+  // Newest draft (persisted or streamed) the founder can approve and build
+  const draftBlueprint = useMemo(() => {
+    const list = [...(blueprintsQuery.data?.blueprints ?? [])];
+    if (liveBlueprint && !list.some((b) => b.id === liveBlueprint.id)) {
+      list.push(liveBlueprint);
+    }
+    return (
+      list.filter((b) => b.status === "draft").sort((a, b) => b.version - a.version)[0] ?? null
+    );
+  }, [blueprintsQuery.data?.blueprints, liveBlueprint]);
 
   const activeDeviceOption = DEVICE_OPTIONS.find((d) => d.id === device) ?? DEVICE_OPTIONS[0]!;
   const ActiveDeviceIcon = activeDeviceOption.Icon;
@@ -139,7 +156,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
           <ChevronsRight className="size-4" aria-hidden="true" />
         </button>
 
-        {/* Preview / Code / Blueprint segmented pill */}
+        {/* Preview / Code segmented pill; the blueprint opens from "Review blueprint" */}
         <div
           role="tablist"
           aria-label="Workspace view"
@@ -166,17 +183,6 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
           >
             <CodeXml className="size-3.5 shrink-0" aria-hidden="true" />
             {previewTab === "code" && <span>Code</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={previewTab === "blueprint"}
-            aria-label="Blueprint"
-            onClick={() => previewTabSelected("blueprint")}
-            className={tabButtonClass("blueprint")}
-          >
-            <Database className="size-3.5 shrink-0" aria-hidden="true" />
-            {previewTab === "blueprint" && <span>Blueprint</span>}
           </button>
         </div>
 
@@ -342,12 +348,25 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
                   state={{
                     kind: "suspended",
                     title: "Preview starts after approval",
-                    body: "Approve your blueprint and Byte writes the site, runs it in a Daytona sandbox and shows it here.",
+                    body: "Byte only builds after you approve the blueprint. Approve it to write the site and run it here.",
                   }}
                   actions={
-                    <StateCardButton onClick={() => previewTabSelected("blueprint")}>
-                      Review blueprint
-                    </StateCardButton>
+                    <>
+                      <StateCardButton
+                        onClick={() => {
+                          if (draftBlueprint) void approveAndBuild(draftBlueprint);
+                        }}
+                        disabled={!draftBlueprint || !canEdit || isRunning || approvePending}
+                      >
+                        Approve and build
+                      </StateCardButton>
+                      <StateCardButton
+                        variant="outline"
+                        onClick={() => previewTabSelected("blueprint")}
+                      >
+                        Review blueprint
+                      </StateCardButton>
+                    </>
                   }
                 />
               </div>

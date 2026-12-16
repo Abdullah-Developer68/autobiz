@@ -85,7 +85,7 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     if (requestedTab === "blueprint" || requestedTab === "code" || requestedTab === "preview") {
       previewTabSelected(requestedTab);
     } else if (!isSample) {
-      previewTabSelected("blueprint");
+      previewTabSelected("preview");
     }
 
     if (requestedDevice === "mobile") {
@@ -172,11 +172,11 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     }
   }, [pendingInitialPrompt, projectId, initialPromptConsumed, submitPrompt]);
 
-  // When a live blueprint arrives on a real project, ensure the split panel & Blueprint tab are shown.
+  // When a live blueprint arrives on a real project, show the split panel on Preview (Approve and build).
   useEffect(() => {
     if (liveBlueprint && !isSample) {
       builderPanelModeChanged("split");
-      previewTabSelected("blueprint");
+      previewTabSelected("preview");
     }
   }, [liveBlueprint, isSample, builderPanelModeChanged, previewTabSelected]);
 

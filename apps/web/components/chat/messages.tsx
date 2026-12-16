@@ -17,6 +17,7 @@ import {
   useStreamingReply,
 } from "@/stores/chat";
 import type { SuggestionChip } from "@/types/chat";
+import { ApproveBuildCard } from "./approve-build-card";
 import { CHAT_ICONS } from "./chat-icons";
 import { FixCard } from "./fix-card";
 import { ProgressCard } from "./progress-card";
@@ -172,6 +173,7 @@ export function AssistantMessage({ messageId, isLast }: { messageId: string; isL
       )}
       {extras?.fix && <FixCard fix={extras.fix} />}
       {isLastRun && <RunProgressCard />}
+      {isLast && <ApproveBuildCard />}
       {isLast && runStatus !== "running" && chips && <FollowUpChips chips={chips} />}
     </div>
   );

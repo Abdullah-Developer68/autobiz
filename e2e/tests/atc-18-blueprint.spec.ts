@@ -1,15 +1,15 @@
-// ATC-18: prompt -> generated blueprint -> approve -> site build starts in the Preview tab.
+// ATC-18: prompt -> generated blueprint -> Approve and build -> the generated site shows in the Preview tab.
 import { expect, test } from "@playwright/test";
 import { signUp } from "../support/auth";
 
 const PROMPT =
   "Build a booking app for a small yoga studio: classes, instructors, members who book and cancel spots, and an admin who manages the schedule.";
 
-test.describe("ATC-18 prompt to approved blueprint", () => {
-  // The agent run calls a real LLM, so give it room.
-  test.setTimeout(240_000);
+test.describe("ATC-18 prompt to a live site preview", () => {
+  // Blueprint and site build call real models and a real Daytona sandbox, so give them room.
+  test.setTimeout(720_000);
 
-  test("creates a project, generates a blueprint and approves it", async ({ page }) => {
+  test("creates a project, approves the blueprint and shows the built site", async ({ page }) => {
     await signUp(page);
 
     // Create a project from the workspace dashboard.
@@ -22,20 +22,16 @@ test.describe("ATC-18 prompt to approved blueprint", () => {
     await page.getByRole("textbox", { name: "Message" }).fill(PROMPT);
     await page.getByRole("button", { name: "Send" }).click();
 
-    // Wait for the generated blueprint.
-    const blueprint = page.getByRole("region", { name: "Blueprint" });
-    await expect(blueprint).toBeVisible({ timeout: 180_000 });
-    await expect(blueprint.getByTestId("blueprint-status")).toHaveText(/ready for review|draft/i, {
-      timeout: 180_000,
-    });
-
-    // Approving starts a site build and switches to the Preview tab (SPEC 7 item 6).
-    await page.getByRole("button", { name: "Approve blueprint" }).click();
+    // A ready blueprint is announced in the chat and can be approved from the Preview tab.
+    await expect(page.getByText(/Blueprint v\d+ is ready/)).toBeVisible({ timeout: 240_000 });
     await expect(page.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("heading", { name: "Building your site" })).toBeVisible();
+    const approve = page.getByRole("button", { name: "Approve and build" }).first();
+    await expect(approve).toBeEnabled();
+    await approve.click();
 
-    // The blueprint itself is now approved.
-    await page.getByRole("tab", { name: "Blueprint" }).click();
-    await expect(blueprint.getByTestId("blueprint-status")).toHaveText(/approved/i);
+    // The build runs, then the generated site appears in the preview iframe.
+    await expect(page.getByRole("heading", { name: "Building your site" })).toBeVisible();
+    const frame = page.frameLocator('iframe[title="Site preview"]');
+    await expect(frame.locator("h1, h2").first()).toBeVisible({ timeout: 420_000 });
   });
 });

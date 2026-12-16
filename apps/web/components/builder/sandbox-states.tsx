@@ -138,21 +138,24 @@ export function StateCardButton({
   children,
   variant = "white",
   onClick,
+  disabled = false,
 }: {
   icon?: ReactNode;
   children: ReactNode;
   variant?: "white" | "outline";
   onClick?: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "flex h-[34px] items-center gap-2 rounded-full px-3.5 text-[14px] font-medium transition-colors [&_svg]:size-[15px]",
+        "flex h-[34px] items-center gap-2 rounded-full px-3.5 text-[14px] font-medium transition-colors [&_svg]:size-[15px] disabled:cursor-not-allowed disabled:opacity-50",
         variant === "white"
-          ? "bg-white text-[#111] hover:bg-white/90"
-          : "border border-ab-line text-ab-ink hover:bg-ab-soft",
+          ? "bg-white text-[#111] hover:bg-white/90 disabled:hover:bg-white"
+          : "border border-ab-line text-ab-ink hover:bg-ab-soft disabled:hover:bg-transparent",
       )}
     >
       {icon}

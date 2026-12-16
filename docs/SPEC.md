@@ -341,9 +341,10 @@ The Expo mobile screens (`ui_mm1`–`ui_mm5`) belong to Module 11 and are not pa
 - **Chat only** (preview panel closed): full-width chat, max content width 776 px, top bar with
   mode rail pill, thread title switcher, history, new chat, preview-panel toggle.
 - **Chat + preview**: chat column 400 px, preview panel fills the rest. Panel tabs: Preview
-  (globe), Code (`</>`), Blueprint. Toolbar: back, reload, select element, comment, device menu
+  (globe) and Code (`</>`); the Blueprint tab is hidden from the toolbar for now and opens only
+  from "Review blueprint". New blueprints and new projects open on Preview. Toolbar: back, reload, select element, comment, device menu
   (desktop / mobile), share, publish (rocket, opens the deploy sheet; tooltip "Publish").
-- **Blueprint tab** (real): title + status pill ("Ready for review" / "Approved"), version
+- **Blueprint view** (real, reached via "Review blueprint"): title + status pill ("Ready for review" / "Approved"), version
   switcher, compare, Pages & routes, Data tables, Roles & access, "Changed since vN", change
   request input, Regenerate, Approve and build.
 - Agent run progress renders as the "Building your app n/N" card (one row per run step with
@@ -351,6 +352,13 @@ The Expo mobile screens (`ui_mm1`–`ui_mm5`) belong to Module 11 and are not pa
 - **Preview tab** (real): the project's site in an iframe (`<PREVIEW_URL>/preview/<projectId>/`), framed
   as desktop or inside the phone frame for mobile devices; states "Approve to build", "Building"
   (live step list), "Waking sandbox", "Build failed" (Retry). No hard-coded storefront.
+- **Approve and build**: the Preview empty state ("Not started", no approved blueprint) shows an
+  "Approve and build" button (disabled with no draft, no edit permission or a running run) next to
+  "Review blueprint"; the last Byte reply in a project with a draft blueprint and no approved
+  blueprint shows a card "Blueprint vN is ready. Nothing is built until you approve it." with
+  "Approve and build" and "Review blueprint" (opens the Blueprint view); and the blueprint reply
+  ends with the fixed sentence "Approve the blueprint (Approve and build) and I will build the
+  live site." (streamed as a token, skipped for the templated fallback).
 - **Code tab** (real): the generated files; while a build or edit streams, `app/page.tsx` fills
   in live.
 - **Select element**: the toolbar toggle turns on picking in the iframe (hover outline, click
