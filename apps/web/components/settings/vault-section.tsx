@@ -1,10 +1,11 @@
-// Owner-only encrypted API key vault section (shows only last4, never full secrets).
+// Owner-only encrypted API key vault section matching ui_settings.png (real list, add, rotate, revoke).
 "use client";
 
 import { useCreateCredential, useCredentials, useDeleteCredential } from "@autobiz/api-client";
 import { CreateCredentialBodySchema, type CreateCredentialBody } from "@autobiz/schemas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyRound, Loader2, Plus, ShieldAlert } from "lucide-react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,19 +15,34 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Field, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatRelativeTime } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
-import { useAddKeyDialogOpen, useSettingsActions } from "@/stores/settings";
+import {
+  useAddKeyDialogOpen,
+  useRotateKeyTarget,
+  useSettingsActions,
+} from "@/stores/settings";
 import { useToastActions } from "@/stores/toast";
 
-const PROVIDERS = ["OpenRouter", "Clerk", "Convex", "Vercel", "Stripe", "Custom"] as const;
+const PROVIDERS = ["OpenRouter", "Vercel", "Clerk", "Convex", "Telegram", "Stripe", "Custom"] as const;
+
+function formatMaskedKey(provider: string, last4: string): string {
+  const lower = provider.toLowerCase();
+  if (lower.includes("openrouter")) return `sk-or-v1-••••••••••${last4}`;
+  if (lower.includes("vercel")) return `vc_••••••••••${last4}`;
+  if (lower.includes("telegram")) return `tg_••••••••••${last4}`;
+  if (lower.includes("clerk")) return `ck_••••••••••${last4}`;
+  if (lower.includes("stripe")) return `sk_live_••••••${last4}`;
+  return `sk_••••••••••${last4}`;
+}
 
 export function VaultSection() {
   const { workspace, isOwner } = useActiveWorkspace();
   const dialogOpen = useAddKeyDialogOpen();
-  const { addKeyDialogOpened, addKeyDialogClosed } = useSettingsActions();
+  const rotateTarget = useRotateKeyTarget();
+  const { addKeyDialogOpened, rotateKeyDialogOpened, addKeyDialogClosed } = useSettingsActions();
   const { toastPushed } = useToastActions();
 
   const workspaceId = workspace?.id ?? "";
@@ -43,14 +59,32 @@ export function VaultSection() {
     },
   });
 
+  // Pre-fill provider and label when rotating an existing key.
+  useEffect(() => {
+    if (!dialogOpen) return;
+    if (rotateTarget) {
+      form.reset({
+        provider: rotateTarget.provider,
+        label: rotateTarget.label,
+        secret: "",
+      });
+    } else {
+      form.reset({
+        provider: "OpenRouter",
+        label: "",
+        secret: "",
+      });
+    }
+  }, [dialogOpen, rotateTarget, form]);
+
   if (!isOwner) {
     return (
-      <div className="rounded-[16px] border border-ab-line bg-ab-surface p-6">
+      <div className="rounded-[14px] border border-ab-line bg-ab-surface p-[14px]">
         <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-ab-warning" aria-hidden="true" />
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-ab-warning" aria-hidden="true" />
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-ab-ink">API key vault</h2>
-            <p className="text-sm text-ab-muted">
+            <h2 className="text-[14px] font-semibold text-ab-ink">API key vault</h2>
+            <p className="text-[12px] text-ab-muted">
               Only workspace owners can view or manage encrypted API credentials.
             </p>
           </div>
@@ -61,29 +95,40 @@ export function VaultSection() {
 
   const credentials = credentialsQuery.data?.credentials ?? [];
 
-  const handleAddKey = form.handleSubmit(async (values) => {
+  const handleSaveKey = form.handleSubmit(async (values) => {
     try {
       await createCredential.mutateAsync({
         provider: values.provider.trim(),
         label: values.label.trim(),
         secret: values.secret.trim(),
       });
-      toastPushed({ title: `Saved ${values.provider} key`, variant: "success" });
+
+      if (rotateTarget) {
+        try {
+          await deleteCredential.mutateAsync(rotateTarget.credentialId);
+        } catch {
+          // New key is already saved; keep going if old key removal fails.
+        }
+        toastPushed({ title: `Rotated ${values.provider} key`, variant: "success" });
+      } else {
+        toastPushed({ title: `Saved ${values.provider} key`, variant: "success" });
+      }
+
       form.reset({ provider: "OpenRouter", label: "", secret: "" });
       addKeyDialogClosed();
     } catch (err) {
       toastPushed({
-        title: "Could not save credential",
+        title: rotateTarget ? "Could not rotate key" : "Could not save credential",
         description: err instanceof Error ? err.message : undefined,
         variant: "error",
       });
     }
   });
 
-  const handleRevoke = async (credentialId: string, label: string) => {
+  const handleRevoke = async (credentialId: string, provider: string) => {
     try {
       await deleteCredential.mutateAsync(credentialId);
-      toastPushed({ title: `Revoked "${label}"`, variant: "success" });
+      toastPushed({ title: `Revoked ${provider} key`, variant: "success" });
     } catch (err) {
       toastPushed({
         title: "Could not revoke key",
@@ -94,64 +139,76 @@ export function VaultSection() {
   };
 
   return (
-    <div className="rounded-[16px] border border-ab-line bg-ab-surface p-5">
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-ab-ink">API key vault</h2>
-          <p className="mt-0.5 text-xs text-ab-muted">
-            Secrets are encrypted with AES-256-GCM. Only the last 4 characters are ever returned.
-          </p>
-        </div>
+    <div className="flex w-full flex-col rounded-[14px] border border-ab-line bg-ab-surface px-[14px] py-[12px]">
+      <div className="flex w-full items-center justify-between gap-[10px] pb-[8px]">
+        <h2 className="text-[14px] font-semibold text-ab-ink">API key vault</h2>
 
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="xs"
           onClick={addKeyDialogOpened}
-          className="shrink-0"
+          className="h-[28px] gap-[6px] px-[12px] text-[12px]"
         >
-          <Plus className="size-3.5" aria-hidden="true" />
+          <Plus className="size-[14px]" aria-hidden="true" />
           <span>Add key</span>
         </Button>
       </div>
 
       {credentialsQuery.isLoading ? (
-        <div className="space-y-2.5">
-          <Skeleton className="h-12" />
-          <Skeleton className="h-12" />
+        <div className="space-y-2 border-t border-ab-line pt-2.5">
+          <Skeleton className="h-9 rounded-[10px]" />
+          <Skeleton className="h-9 rounded-[10px]" />
         </div>
       ) : credentials.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-[12px] border border-dashed border-ab-line py-8 text-center">
-          <KeyRound className="size-5 text-ab-gray" aria-hidden="true" />
-          <p className="text-xs text-ab-muted">No API keys stored in this workspace yet.</p>
+        <div className="flex flex-col items-center gap-2 border-t border-ab-line py-7 text-center">
+          <KeyRound className="size-4 text-ab-gray" aria-hidden="true" />
+          <p className="text-[12px] text-ab-muted">No API keys stored in this workspace yet.</p>
         </div>
       ) : (
-        <div className="divide-y divide-ab-line">
+        <div className="flex w-full flex-col">
           {credentials.map((cred) => (
             <div
               key={cred.id}
-              className="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
+              className="flex w-full flex-wrap items-center gap-[10px] border-t border-ab-line py-[9px]"
             >
-              <div className="min-w-[160px]">
-                <p className="text-sm font-medium text-ab-ink">{cred.provider}</p>
-                <p className="text-xs text-ab-muted">{cred.label}</p>
-              </div>
-
-              <span className="font-mono text-xs text-ab-muted">
-                ••••••••••••{cred.last4}
+              <span className="w-[140px] shrink-0 truncate text-[12px] font-medium text-ab-ink">
+                {cred.provider}
               </span>
 
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-ab-gray">
-                  Added {formatRelativeTime(cred.createdAt)}
-                </span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ab-muted">
+                {formatMaskedKey(cred.provider, cred.last4)}
+              </span>
+
+              <span className="w-[100px] shrink-0 whitespace-nowrap text-[11px] text-ab-gray">
+                Added {formatRelativeTime(cred.createdAt)}
+              </span>
+
+              <div className="flex shrink-0 items-center gap-[10px]">
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="xs"
+                  disabled={createCredential.isPending || deleteCredential.isPending}
+                  onClick={() =>
+                    rotateKeyDialogOpened({
+                      credentialId: cred.id,
+                      provider: cred.provider,
+                      label: cred.label,
+                    })
+                  }
+                  className="h-[26px] px-[12px] text-[11px]"
+                >
+                  Rotate
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
                   disabled={deleteCredential.isPending}
-                  onClick={() => void handleRevoke(cred.id, cred.label)}
-                  className="text-ab-danger-pink hover:border-destructive/50 hover:text-destructive"
+                  onClick={() => void handleRevoke(cred.id, cred.provider)}
+                  className="h-[26px] px-[12px] text-[11px] hover:border-ab-status-pink/50 hover:text-ab-status-pink"
                 >
                   Revoke
                 </Button>
@@ -164,20 +221,24 @@ export function VaultSection() {
       <Dialog open={dialogOpen} onOpenChange={(next) => !next && addKeyDialogClosed()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add API credential</DialogTitle>
+            <DialogTitle>
+              {rotateTarget ? `Rotate ${rotateTarget.provider} key` : "Add API credential"}
+            </DialogTitle>
             <DialogDescription>
-              Encrypted before storage. You will not be able to view the full key again.
+              Encrypted with AES-256-GCM before storage. Only the last 4 characters are ever shown.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleAddKey} className="mt-5 space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="vault-provider" className="block text-xs font-medium text-ab-body">
-                Provider
-              </label>
+          <form onSubmit={handleSaveKey} className="mt-5 space-y-4">
+            <Field
+              label="Provider"
+              htmlFor="vault-provider"
+              error={form.formState.errors.provider?.message}
+            >
               <select
                 id="vault-provider"
-                className="h-10 w-full rounded-[11px] border border-ab-line bg-ab-bg px-3 text-sm text-ab-ink focus:border-ab-accent focus:outline-none"
+                disabled={Boolean(rotateTarget)}
+                className="h-[42px] w-full rounded-[11px] border border-ab-input-line bg-ab-surface px-3.5 text-[14px] text-ab-ink outline-none focus:border-ab-chip-selected disabled:opacity-60"
                 {...form.register("provider")}
               >
                 {PROVIDERS.map((p) => (
@@ -186,43 +247,34 @@ export function VaultSection() {
                   </option>
                 ))}
               </select>
-              {form.formState.errors.provider && (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.provider.message}
-                </p>
-              )}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <label htmlFor="vault-label" className="block text-xs font-medium text-ab-body">
-                Label
-              </label>
+            <Field
+              label="Label"
+              htmlFor="vault-label"
+              error={form.formState.errors.label?.message}
+            >
               <Input
                 id="vault-label"
-                placeholder="Production blueprint key"
+                placeholder="Primary blueprint model key"
                 {...form.register("label")}
               />
-              {form.formState.errors.label && (
-                <p className="text-xs text-destructive">{form.formState.errors.label.message}</p>
-              )}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <label htmlFor="vault-secret" className="block text-xs font-medium text-ab-body">
-                Secret key
-              </label>
+            <Field
+              label={rotateTarget ? "New secret key" : "Secret key"}
+              htmlFor="vault-secret"
+              error={form.formState.errors.secret?.message}
+            >
               <Input
                 id="vault-secret"
                 type="password"
                 autoComplete="off"
                 placeholder="sk-..."
-                className="font-mono text-xs"
+                className="font-mono text-[13px]"
                 {...form.register("secret")}
               />
-              {form.formState.errors.secret && (
-                <p className="text-xs text-destructive">{form.formState.errors.secret.message}</p>
-              )}
-            </div>
+            </Field>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <Button type="button" variant="outline" onClick={addKeyDialogClosed}>
@@ -232,7 +284,7 @@ export function VaultSection() {
                 {createCredential.isPending && (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 )}
-                <span>Save key</span>
+                <span>{rotateTarget ? "Rotate key" : "Save key"}</span>
               </Button>
             </div>
           </form>
