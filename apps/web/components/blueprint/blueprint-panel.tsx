@@ -30,6 +30,7 @@ import {
   useLiveBlueprint,
   useSelectedBlueprintId,
 } from "@/stores/blueprint";
+import { useActiveThreadId } from "@/stores/chat";
 import { useActiveProjectId } from "@/stores/project";
 import { useToastActions } from "@/stores/toast";
 
@@ -91,7 +92,8 @@ export function BlueprintPanel() {
     useBlueprintActions();
   const { toastPushed } = useToastActions();
   const { canEdit } = useActiveWorkspace();
-  const { submitPrompt, isRunning } = useAgentRunner();
+  const { submitPrompt, followRun, isRunning } = useAgentRunner();
+  const activeThreadId = useActiveThreadId();
 
   const [compareOpen, setCompareOpen] = useState(true);
 
@@ -139,12 +141,25 @@ export function BlueprintPanel() {
   const handleApprove = async () => {
     if (!activeBlueprint || !canEdit) return;
     try {
-      const result = await approveMutation.mutateAsync(activeBlueprint.id);
+      const result = await approveMutation.mutateAsync({
+        blueprintId: activeBlueprint.id,
+        threadId: activeThreadId ?? undefined,
+      });
+      const { provisioning } = result;
       toastPushed({
         title: `Blueprint v${result.blueprint.version} approved`,
-        description: result.provisioning.message,
-        variant: "success",
+        description: provisioning.message,
+        variant: provisioning.status === "failed" ? "error" : "success",
       });
+      // The website build streams into the chat and the Code / Preview tabs
+      if (provisioning.runId && provisioning.threadId) {
+        followRun({
+          runId: provisioning.runId,
+          threadId: provisioning.threadId,
+          prompt: `Build the website from blueprint v${result.blueprint.version}`,
+          kind: "build",
+        });
+      }
     } catch (err) {
       toastPushed({
         title: "Could not approve blueprint",
@@ -159,7 +174,7 @@ export function BlueprintPanel() {
     const prompt = revisionInput.trim();
     if (!prompt || !canEdit || isRunning) return;
     revisionSubmitted();
-    void submitPrompt(prompt);
+    void submitPrompt(prompt, { target: "blueprint" });
   };
 
   const handleRegenerate = () => {
@@ -167,6 +182,7 @@ export function BlueprintPanel() {
     void submitPrompt(
       activeBlueprint.sourcePrompt ||
         `Regenerate the blueprint for ${projectQuery.data?.project.name ?? "this project"}`,
+      { target: "blueprint" },
     );
   };
 
@@ -442,7 +458,7 @@ export function BlueprintPanel() {
 
         <div className="flex items-center justify-end gap-1.5 text-[11.5px] text-ab-gray">
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>The sandbox starts only after you approve. No build credits are used yet.</span>
+          <span>Approving builds a live site in a Daytona sandbox.</span>
         </div>
       </div>
     </section>

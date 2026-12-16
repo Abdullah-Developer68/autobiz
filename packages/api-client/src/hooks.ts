@@ -8,7 +8,13 @@ import {
 } from "@tanstack/react-query";
 import type {
   ActivateWorkspaceResponse,
+  ApproveBlueprintBody,
   ApproveBlueprintResponse,
+  BuildSiteBody,
+  BuildSiteResponse,
+  GetSiteResponse,
+  ListProjectFilesResponse,
+  UploadProjectFilesResponse,
   CreateCredentialBody,
   CreateCredentialResponse,
   CreateProjectBody,
@@ -217,11 +223,16 @@ export function useBlueprints(
 
 export function useApproveBlueprint(
   projectId: string,
-  options?: UseMutationOptions<ApproveBlueprintResponse, ApiError, string>,
+  options?: UseMutationOptions<
+    ApproveBlueprintResponse,
+    ApiError,
+    { blueprintId: string } & ApproveBlueprintBody
+  >,
 ) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (blueprintId) => endpoints.approveBlueprint(projectId, blueprintId),
+    mutationFn: ({ blueprintId, ...body }) =>
+      endpoints.approveBlueprint(projectId, blueprintId, body),
     ...options,
     onSuccess: (data, variables, onMutateResult, context) => {
       void qc.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
@@ -281,6 +292,62 @@ export function useStartAgentRun(
     onSuccess: (data, variables, onMutateResult, context) => {
       void qc.invalidateQueries({ queryKey: queryKeys.chat.threads(projectId) });
       void qc.invalidateQueries({ queryKey: queryKeys.chat.messages(data.threadId) });
+      options?.onSuccess?.(data, variables, onMutateResult, context);
+    },
+  });
+}
+
+export function useProjectFiles(
+  projectId: string | null | undefined,
+  options?: Omit<UseQueryOptions<ListProjectFilesResponse, ApiError>, "queryKey" | "queryFn">,
+) {
+  return useQuery({
+    queryKey: queryKeys.files.list(projectId ?? ""),
+    queryFn: ({ signal }) => endpoints.listProjectFiles(projectId!, { signal }),
+    enabled: Boolean(projectId),
+    ...options,
+  });
+}
+
+export function useUploadProjectFiles(
+  projectId: string,
+  options?: UseMutationOptions<UploadProjectFilesResponse, ApiError, ReadonlyArray<File>>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (files) => endpoints.uploadProjectFiles(projectId, files),
+    ...options,
+    onSuccess: (data, variables, onMutateResult, context) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.files.list(projectId) });
+      options?.onSuccess?.(data, variables, onMutateResult, context);
+    },
+  });
+}
+
+// Website state; `wake` asks the API to restart a stopped sandbox
+export function useSite(
+  projectId: string | null | undefined,
+  query: { wake?: boolean } = {},
+  options?: Omit<UseQueryOptions<GetSiteResponse, ApiError>, "queryKey" | "queryFn">,
+) {
+  return useQuery({
+    queryKey: queryKeys.site.detail(projectId ?? ""),
+    queryFn: ({ signal }) => endpoints.getSite(projectId!, query, { signal }),
+    enabled: Boolean(projectId),
+    ...options,
+  });
+}
+
+export function useBuildSite(
+  projectId: string,
+  options?: UseMutationOptions<BuildSiteResponse, ApiError, BuildSiteBody>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => endpoints.buildSite(projectId, body),
+    ...options,
+    onSuccess: (data, variables, onMutateResult, context) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.site.detail(projectId) });
       options?.onSuccess?.(data, variables, onMutateResult, context);
     },
   });

@@ -10,7 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { chatThreads } from "./chat";
-import { agentRunEventTypeEnum, agentRunStatusEnum } from "./enums";
+import { agentRunEventTypeEnum, agentRunKindEnum, agentRunStatusEnum } from "./enums";
 import { projects } from "./project";
 
 export const agentRuns = pgTable(
@@ -23,6 +23,7 @@ export const agentRuns = pgTable(
     threadId: uuid("thread_id")
       .notNull()
       .references(() => chatThreads.id, { onDelete: "cascade" }),
+    kind: agentRunKindEnum("kind").notNull().default("blueprint"),
     status: agentRunStatusEnum("status").notNull().default("queued"),
     currentStep: text("current_step"),
     error: text("error"),

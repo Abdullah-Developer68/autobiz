@@ -155,6 +155,14 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     threadSelected,
   ]);
 
+  // Approved projects open on their live site rather than the blueprint
+  const projectStatus = projectQuery.data?.project.status;
+  useEffect(() => {
+    if (projectStatus === "approved" && !requestedTab && !isSample) {
+      previewTabSelected("preview");
+    }
+  }, [projectStatus, requestedTab, isSample, previewTabSelected]);
+
   // Trigger an optional first prompt queued from the New Project setup modal.
   useEffect(() => {
     if (pendingInitialPrompt && pendingInitialPrompt.projectId === projectId) {

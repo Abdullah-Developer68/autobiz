@@ -3,12 +3,13 @@
 "use client";
 
 import { useProjects, useThreads } from "@autobiz/api-client";
-import { MessagesSquare, X } from "lucide-react";
+import { MessagesSquare, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { formatShortRelative } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { useAppMode } from "@/lib/use-app-mode";
+import { useNewThread } from "@/lib/use-new-thread";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useChatActions } from "@/stores/chat";
 import { useLastProjectId, useLayoutActions } from "@/stores/layout";
@@ -71,14 +72,16 @@ function ThreadList() {
     null;
 
   const threadsQuery = useThreads(project?.id ?? null);
+  const { startNewThread, disabled: newThreadDisabled, isCreating } = useNewThread(project?.id);
   const threads = threadsQuery.data?.threads ?? [];
   const projectHref = workspace && project ? `/w/${workspace.slug}/p/${project.id}` : null;
   const onProjectPage = projectHref ? pathname === projectHref : false;
 
   const openThread = (threadId: string) => {
     sidebarOverlayClosed();
-    if (onProjectPage) {
+    if (onProjectPage && projectHref) {
       threadSelected(threadId);
+      router.replace(`${projectHref}?thread=${threadId}`, { scroll: false });
     } else if (projectHref) {
       router.push(`${projectHref}?thread=${threadId}`);
     }
@@ -89,20 +92,36 @@ function ThreadList() {
       <p className="truncate px-1.5 pb-1.5 text-[12px] text-ab-gray">
         {project?.name ?? workspace?.name ?? ""}
       </p>
-      <button
-        type="button"
-        onClick={() => {
-          if (projectHref) {
-            sidebarOverlayClosed();
-            router.push(projectHref);
-          }
-        }}
-        className="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 text-left text-ab-muted transition-colors hover:bg-ab-soft/60 hover:text-ab-ink"
-      >
-        <MessagesSquare className="size-[15px] shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-[13px]">All threads</span>
-        <span className="text-[12px] text-ab-gray">{threads.length}</span>
-      </button>
+      <div className="flex w-full items-center gap-1">
+        <button
+          type="button"
+          onClick={() => {
+            if (projectHref) {
+              sidebarOverlayClosed();
+              router.push(projectHref);
+            }
+          }}
+          className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 text-left text-ab-muted transition-colors hover:bg-ab-soft/60 hover:text-ab-ink"
+        >
+          <MessagesSquare className="size-[15px] shrink-0" aria-hidden="true" />
+          <span className="flex-1 text-[13px]">All threads</span>
+          <span className="text-[12px] text-ab-gray">{threads.length}</span>
+        </button>
+        {/* New thread in this project (SPEC 12.3) */}
+        <button
+          type="button"
+          aria-label="New thread"
+          title="New thread"
+          disabled={newThreadDisabled}
+          onClick={() => void startNewThread()}
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink disabled:cursor-not-allowed disabled:opacity-40",
+            isCreating && "animate-pulse",
+          )}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+        </button>
+      </div>
       <div className="flex w-full flex-col gap-0.5 pl-3.5">
         {threads.map((thread, index) => {
           // On other pages the newest thread stands in for the selected one, as in the designs

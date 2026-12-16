@@ -2,8 +2,13 @@
 import { z } from "zod";
 import { BlueprintSchema } from "./blueprint";
 import { IsoTimestampSchema, UuidSchema } from "./common";
+import { FILES_PER_UPLOAD } from "./files";
+import { PickedElementSchema, SiteStatusSchema } from "./site";
 
 export const AgentRunStatusSchema = z.enum(["queued", "running", "succeeded", "failed"]);
+
+// blueprint = plan the app, build = write + run the site, edit = change the running site
+export const AgentRunKindSchema = z.enum(["blueprint", "build", "edit"]);
 
 export const AgentStepSchema = z.enum([
   "understand_request",
@@ -11,6 +16,11 @@ export const AgentStepSchema = z.enum([
   "generate_blueprint",
   "validate",
   "persist_blueprint",
+  "read_context",
+  "generate_code",
+  "prepare_sandbox",
+  "write_files",
+  "start_preview",
   "reply",
 ]);
 
@@ -18,6 +28,7 @@ export const AgentRunSchema = z.object({
   id: UuidSchema,
   projectId: UuidSchema,
   threadId: UuidSchema,
+  kind: AgentRunKindSchema,
   status: AgentRunStatusSchema,
   currentStep: z.string().nullable(),
   error: z.string().nullable(),
@@ -36,11 +47,16 @@ export const PROMPT_MAX_LENGTH = 4000;
 export const StartAgentRunBodySchema = z.object({
   threadId: UuidSchema.optional(),
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  // "blueprint" forces a blueprint revision (blueprint tab); otherwise the server picks the kind
+  target: z.enum(["auto", "blueprint"]).optional(),
+  attachmentIds: z.array(UuidSchema).max(FILES_PER_UPLOAD).optional(),
+  element: PickedElementSchema.optional(),
 });
 
 export const StartAgentRunResponseSchema = z.object({
   runId: UuidSchema,
   threadId: UuidSchema,
+  kind: AgentRunKindSchema,
 });
 
 export const RunIdParamsSchema = z.object({
@@ -54,6 +70,9 @@ export const AgentRunJobBodySchema = z.object({
   workspaceId: UuidSchema,
   userId: UuidSchema,
   prompt: z.string().min(1),
+  kind: AgentRunKindSchema.default("blueprint"),
+  attachmentIds: z.array(UuidSchema).max(FILES_PER_UPLOAD).default([]),
+  element: PickedElementSchema.nullable().default(null),
 });
 
 export const AgentRunJobResponseSchema = z.object({
@@ -61,7 +80,15 @@ export const AgentRunJobResponseSchema = z.object({
   runId: UuidSchema,
 });
 
-export const AgentRunEventTypeSchema = z.enum(["step", "token", "blueprint", "error", "done"]);
+export const AgentRunEventTypeSchema = z.enum([
+  "step",
+  "token",
+  "blueprint",
+  "code",
+  "site",
+  "error",
+  "done",
+]);
 
 export const StepEventPayloadSchema = z.object({
   step: z.string().min(1),
@@ -80,6 +107,18 @@ export const BlueprintEventPayloadSchema = z.object({
   content: BlueprintSchema,
 });
 
+// Streamed slice of a generated file; reset=true starts the file over (repair pass)
+export const CodeEventPayloadSchema = z.object({
+  path: z.string().min(1),
+  delta: z.string(),
+  reset: z.boolean().optional(),
+});
+
+export const SiteEventPayloadSchema = z.object({
+  status: SiteStatusSchema,
+  message: z.string().optional(),
+});
+
 export const ErrorEventPayloadSchema = z.object({
   code: z.string().min(1),
   message: z.string().min(1),
@@ -90,6 +129,7 @@ export const DoneEventPayloadSchema = z.object({
   status: z.enum(["succeeded", "failed"]),
   blueprintId: UuidSchema.nullable().optional(),
   messageId: UuidSchema.nullable().optional(),
+  kind: AgentRunKindSchema.optional(),
 });
 
 const BaseSseEventFields = {
@@ -116,6 +156,16 @@ export const AgentRunEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     ...BaseSseEventFields,
+    type: z.literal("code"),
+    payload: CodeEventPayloadSchema,
+  }),
+  z.object({
+    ...BaseSseEventFields,
+    type: z.literal("site"),
+    payload: SiteEventPayloadSchema,
+  }),
+  z.object({
+    ...BaseSseEventFields,
     type: z.literal("error"),
     payload: ErrorEventPayloadSchema,
   }),
@@ -126,6 +176,7 @@ export const AgentRunEventSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export type AgentRunKind = z.infer<typeof AgentRunKindSchema>;
 export type AgentRunStatus = z.infer<typeof AgentRunStatusSchema>;
 export type AgentStep = z.infer<typeof AgentStepSchema>;
 export type AgentRun = z.infer<typeof AgentRunSchema>;
@@ -139,6 +190,8 @@ export type AgentRunEventType = z.infer<typeof AgentRunEventTypeSchema>;
 export type StepEventPayload = z.infer<typeof StepEventPayloadSchema>;
 export type TokenEventPayload = z.infer<typeof TokenEventPayloadSchema>;
 export type BlueprintEventPayload = z.infer<typeof BlueprintEventPayloadSchema>;
+export type CodeEventPayload = z.infer<typeof CodeEventPayloadSchema>;
+export type SiteEventPayload = z.infer<typeof SiteEventPayloadSchema>;
 export type ErrorEventPayload = z.infer<typeof ErrorEventPayloadSchema>;
 export type DoneEventPayload = z.infer<typeof DoneEventPayloadSchema>;
 export type AgentRunEvent = z.infer<typeof AgentRunEventSchema>;

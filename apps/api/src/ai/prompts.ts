@@ -4,18 +4,23 @@ import type { RetrievedExample } from "../types/agent";
 
 export type PromptMessageTuple = ["system" | "human", string];
 
+// Prompts stay short to save credits (SPEC 4 cost rule)
+const EXAMPLE_MAX_CHARS = 1_500;
+const MAX_EXAMPLES = 2;
+const STACK_RULE = 'stack must be exactly { "frontend": "Next.js", "backend": "Convex", "auth": "Clerk" }.';
+
 export function buildUnderstandRequestMessages(
   prompt: string,
   existingBlueprint: Blueprint | null,
 ): PromptMessageTuple[] {
   const modeNote = existingBlueprint
-    ? `This is a revision request for an existing blueprint named "${existingBlueprint.appName}". Summarize what the founder wants changed or added.`
-    : "This is a new app request. Summarize the business domain, target users, core workflows, and key entities.";
+    ? `Revision of "${existingBlueprint.appName}": what should change?`
+    : "New app: domain, users, main workflows, key data.";
 
   return [
     [
       "system",
-      "You are Byte, AutoBiz's AI software architect. Distill the founder's request into a clear, concise 3-5 sentence specification brief. Do not output JSON or code.",
+      "You are Byte, an app architect. Sum up the request in 3 short sentences. No JSON, no code.",
     ],
     [
       "human",
@@ -34,39 +39,34 @@ export function buildGenerateBlueprintMessages(input: {
   examples: RetrievedExample[];
   existingBlueprint: Blueprint | null;
 }): PromptMessageTuple[] {
-  const examplesBlock =
-    input.examples.length > 0
-      ? input.examples
-          .map(
-            (ex, idx) =>
-              `Example ${idx + 1} (${ex.sourceType}, id=${ex.sourceId}):\n${ex.content}`,
-          )
-          .join("\n\n")
-      : "No reference examples available.";
+  const examplesBlock = input.examples
+    .slice(0, MAX_EXAMPLES)
+    .map((ex, idx) => `Example ${idx + 1}:\n${ex.content.slice(0, EXAMPLE_MAX_CHARS)}`)
+    .join("\n\n");
 
   const revisionBlock = input.existingBlueprint
-    ? `\n\nExisting blueprint to revise (preserve unaffected parts unless the founder asks to change them):\n${JSON.stringify(input.existingBlueprint, null, 2)}`
+    ? `\nBlueprint to revise (keep what is not asked to change):\n${JSON.stringify(input.existingBlueprint)}`
     : "";
 
   return [
     [
       "system",
       [
-        "You are Byte, AutoBiz's AI software architect.",
-        "Return a complete, realistic JSON blueprint matching the required schema.",
-        'CRITICAL: stack MUST always be exact literals: { "frontend": "Next.js", "backend": "Convex", "auth": "Clerk" }.',
-        "Include practical pages (with routes like / and /dashboard), Convex dataModel tables with typed fields and relations, roles with permissions, prioritized features (must/should/could), integrations, and concrete acceptanceCriteria.",
-        "Every string field must be non-empty and required arrays (targetUsers, pages, dataModel, fields, roles, features, acceptanceCriteria) must have at least 1 item.",
+        "You are Byte, an app architect. Return a realistic JSON blueprint for the schema.",
+        STACK_RULE,
+        "Keep it small: 3-6 pages, 2-5 tables, 2-3 roles, 4-8 features. No empty strings or arrays.",
       ].join(" "),
     ],
     [
       "human",
       [
-        `Founder prompt:\n${input.prompt}`,
-        `\nAnalyzed brief:\n${input.understoodSummary}`,
-        `\nReference examples for inspiration:\n${examplesBlock}`,
+        `Request:\n${input.prompt}`,
+        `\nBrief:\n${input.understoodSummary}`,
+        examplesBlock ? `\nExamples:\n${examplesBlock}` : "",
         revisionBlock,
-      ].join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n"),
     ],
   ];
 }
@@ -79,37 +79,26 @@ export function buildRepairBlueprintMessages(input: {
   const candidateJson =
     typeof input.malformedCandidate === "string"
       ? input.malformedCandidate
-      : JSON.stringify(input.malformedCandidate ?? null, null, 2);
+      : JSON.stringify(input.malformedCandidate ?? null);
 
   return [
     [
       "system",
-      [
-        "You are Byte, AutoBiz's AI software architect.",
-        "Fix the malformed JSON blueprint so it strictly passes every schema rule.",
-        'CRITICAL: stack MUST be { "frontend": "Next.js", "backend": "Convex", "auth": "Clerk" }.',
-        "Keep the founder's original intent intact while fixing every listed validation error.",
-      ].join(" "),
+      ["Fix this JSON blueprint so it passes the schema. Keep its intent.", STACK_RULE].join(" "),
     ],
     [
       "human",
       [
-        `Original founder prompt:\n${input.prompt}`,
-        `\nValidation errors to fix:\n${input.validationErrors}`,
-        `\nPrevious malformed blueprint:\n${candidateJson}`,
+        `Request: ${input.prompt}`,
+        `\nErrors:\n${input.validationErrors}`,
+        `\nBlueprint:\n${candidateJson}`,
       ].join("\n"),
     ],
   ];
 }
 
 export function buildReplySystemPrompt(): string {
-  return [
-    "You are Byte, AutoBiz's friendly and sharp AI product builder.",
-    "Write a concise, clear response (3-6 sentences or short bullet points) summarizing the blueprint you just generated or updated.",
-    "Highlight the app name, main pages, core data tables, and key features.",
-    "End by inviting the founder to review the blueprint panel and either request revisions or click Approve to continue.",
-    "Never output raw JSON.",
-  ].join(" ");
+  return "You are Byte, a friendly app builder. In 2-4 short sentences, sum up the blueprint (name, main pages, data, key features), then invite the founder to review it and approve or ask for changes. No JSON.";
 }
 
 export function buildReplyUserPrompt(input: {

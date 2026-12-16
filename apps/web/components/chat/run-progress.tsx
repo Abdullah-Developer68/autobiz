@@ -1,9 +1,15 @@
-// Live agent run parts: the six LangGraph steps as a progress card, the first two steps as tool lines
+// Live agent run parts: the six LangGraph steps as a progress card, reading steps as tool lines
 // and the "Working for Ns" timer. All read the chat store (SSE events).
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRunFinishedAt, useRunStartedAt, useRunStatus, useRunSteps } from "@/stores/chat";
+import {
+  useRunFinishedAt,
+  useRunKind,
+  useRunStartedAt,
+  useRunStatus,
+  useRunSteps,
+} from "@/stores/chat";
 import type { ProgressRow, RunStepProgress, ToolStepLine } from "@/types/chat";
 import { ProgressCard } from "./progress-card";
 import { ToolStepLines } from "./tool-step-lines";
@@ -31,16 +37,23 @@ function toRow(step: RunStepProgress): ProgressRow {
   }
 }
 
+const TITLES = {
+  blueprint: { running: "Drafting your blueprint", done: "Blueprint drafted" },
+  build: { running: "Building your site", done: "Site is live" },
+  edit: { running: "Updating your site", done: "Site updated" },
+} as const;
+
 export function RunProgressCard() {
   const steps = useRunSteps();
   const status = useRunStatus();
+  const kind = useRunKind() ?? "blueprint";
   if (steps.length === 0) return null;
   const title =
     status === "running"
-      ? "Drafting your blueprint"
+      ? TITLES[kind].running
       : status === "failed"
         ? "Run stopped"
-        : "Blueprint drafted";
+        : TITLES[kind].done;
   return <ProgressCard kind="build" title={title} rows={steps.map(toRow)} currentLabel="Working" />;
 }
 
@@ -48,6 +61,7 @@ export function RunProgressCard() {
 const TOOL_LINE_STEPS = {
   understand_request: { icon: "search", label: "Read your request" },
   retrieve_examples: { icon: "branch", label: "Matched similar apps" },
+  read_context: { icon: "file", label: "Read the blueprint and files" },
 } as const;
 
 export function RunToolLines() {

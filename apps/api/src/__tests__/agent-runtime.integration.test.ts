@@ -12,13 +12,18 @@ import { and, eq, inArray } from "drizzle-orm";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { OPENROUTER_BASE_URL } from "../ai/index";
 import { createApp } from "../app";
 import { env } from "../config/env";
 import { db, queryClient } from "../db/client";
 import { auditLogs, projects, users, workspaceMembers, workspaces } from "../db/schema/index";
 import { getAgentRunJobUrl, waitForInlineRun } from "../jobs/index";
+
+// Approval queues a site build; keep Daytona out of this test
+vi.mock("../modules/site/graph", () => ({
+  runSiteGraph: vi.fn(async () => ({ replyMessageId: null })),
+}));
 
 const hasDatabase = Boolean(env.DATABASE_URL);
 const describeWithDb = hasDatabase ? describe : describe.skip;

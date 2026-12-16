@@ -1,5 +1,14 @@
 // Per-project chat threads and messages for agent Byte.
-import { index, pgTable, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import type { MessageAttachment, PickedElement } from "@autobiz/types";
+import {
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 import { agentRuns } from "./agent";
 import { users } from "./auth";
 import { chatMessageRoleEnum } from "./enums";
@@ -31,6 +40,8 @@ export const chatMessages = pgTable(
     runId: uuid("run_id").references((): AnyPgColumn => agentRuns.id, {
       onDelete: "set null",
     }),
+    attachments: jsonb("attachments").$type<MessageAttachment[]>().notNull().default([]),
+    element: jsonb("element").$type<PickedElement>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("chat_messages_thread_created_idx").on(table.threadId, table.createdAt)],

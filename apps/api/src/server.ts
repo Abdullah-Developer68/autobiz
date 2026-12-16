@@ -1,8 +1,9 @@
 // HTTP server entry point for the AutoBiz API.
-import { createApp } from "./app";
+import { createApp, createPreviewApp } from "./app";
 import { env } from "./config/env";
 import { queryClient } from "./db/client";
 import { logger } from "./lib/logger";
+import { previewUpgrade } from "./modules/site/proxy";
 import { telemetryService } from "./modules/telemetry/service";
 
 const app = createApp();
@@ -14,7 +15,14 @@ const server = app.listen(env.PORT, () => {
   );
 });
 
+// Generated sites (and their HMR websocket) are served from their own port / origin
+const previewServer = createPreviewApp().listen(env.PREVIEW_PORT, () => {
+  logger.info({ port: env.PREVIEW_PORT }, "Preview proxy started");
+});
+previewServer.on("upgrade", previewUpgrade);
+
 async function shutdown(signal: string) {
+  previewServer.close();
   logger.info({ signal }, "Shutting down API server");
   server.close(async () => {
     try {

@@ -120,6 +120,29 @@ export function createStreamingReplyModel(traceCtx: LlmTraceContext) {
   return telemetryService.wrapAiSdkModel(model, traceCtx);
 }
 
+// Vercel AI SDK model that writes website code: site model first, then the chat fallbacks.
+// Reasoning effort stays low so tokens go to the code, not to thinking (cost rule, SPEC 4).
+export function createSiteCodeModel(traceCtx: LlmTraceContext) {
+  const primary = (process.env.OPENROUTER_SITE_MODEL ?? env.OPENROUTER_SITE_MODEL).trim();
+  const fallbacks = (process.env.OPENROUTER_SITE_FALLBACK_MODELS ?? env.OPENROUTER_SITE_FALLBACK_MODELS)
+    .split(",")
+    .map((model) => model.trim())
+    .filter((model) => model.length > 0 && model !== primary);
+  const models = [primary, ...fallbacks].slice(0, 3);
+  const openrouter = createOpenRouter({
+    apiKey: getApiKey(),
+    baseURL: OPENROUTER_BASE_URL,
+    headers: getDefaultHeaders(),
+  });
+
+  const model = openrouter.chat(primary, {
+    models,
+    reasoning: { effort: "low", exclude: true },
+  });
+
+  return telemetryService.wrapAiSdkModel(model, traceCtx);
+}
+
 // Pulls a JSON object out of raw model text when a fallback model wraps JSON in markdown fences.
 export function extractJsonFromText(raw: string): unknown {
   const trimmed = raw.trim();

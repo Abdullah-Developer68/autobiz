@@ -1,5 +1,5 @@
 // Drizzle repository for agent runs and replayable SSE event rows.
-import type { AgentRun, AgentRunEventType } from "@autobiz/types";
+import type { AgentRun, AgentRunEventType, AgentRunKind } from "@autobiz/types";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { db } from "../../db/client";
 import { agentRunEvents, agentRuns } from "../../db/schema/index";
@@ -10,6 +10,7 @@ function toAgentRun(row: typeof agentRuns.$inferSelect): AgentRun {
     id: row.id,
     projectId: row.projectId,
     threadId: row.threadId,
+    kind: row.kind,
     status: row.status,
     currentStep: row.currentStep,
     error: row.error,
@@ -30,12 +31,17 @@ function toPersistedEvent(row: typeof agentRunEvents.$inferSelect): PersistedRun
 }
 
 export const agentRepository = {
-  async createRun(input: { projectId: string; threadId: string }): Promise<AgentRun> {
+  async createRun(input: {
+    projectId: string;
+    threadId: string;
+    kind: AgentRunKind;
+  }): Promise<AgentRun> {
     const [row] = await db
       .insert(agentRuns)
       .values({
         projectId: input.projectId,
         threadId: input.threadId,
+        kind: input.kind,
         status: "queued",
       })
       .returning();

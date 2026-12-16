@@ -8,5 +8,6 @@ export type {
   ListMessagesResponse,
   ListThreadsParams,
   ListThreadsResponse,
+  MessageAttachment,
   ThreadIdParams,
 } from "@autobiz/schemas";

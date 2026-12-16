@@ -39,4 +39,3 @@ export type DeployStepSample = {
   progress?: number;
 };
 
-export type CodeFileSample = { path: string; language: string; code: string };

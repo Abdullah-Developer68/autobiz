@@ -1,5 +1,6 @@
 // Blueprint domain types shared across apps.
 export type {
+  ApproveBlueprintBody,
   ApproveBlueprintParams,
   ApproveBlueprintResponse,
   Blueprint,

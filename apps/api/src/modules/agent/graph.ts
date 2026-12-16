@@ -35,6 +35,11 @@ const AgentGraphState = Annotation.Root({
   workspaceId: Annotation<string>(),
   userId: Annotation<string>(),
   prompt: Annotation<string>(),
+  // Text of documents attached to the message (already cut short)
+  fileContext: Annotation<string>({
+    reducer: (_prev, next) => next,
+    default: () => "",
+  }),
 
   existingBlueprint: Annotation<Blueprint | null>({
     reducer: (_prev, next) => next,
@@ -79,6 +84,11 @@ const AgentGraphState = Annotation.Root({
 });
 
 type GraphState = typeof AgentGraphState.State;
+
+// The request as the model sees it: the prompt plus any attached document text
+function promptWithFiles(state: GraphState): string {
+  return state.fileContext ? `${state.prompt}\n\nFrom attached files:\n${state.fileContext}` : state.prompt;
+}
 
 function makeTraceContext(state: GraphState): LlmTraceContext {
   return {
@@ -148,7 +158,7 @@ async function understandRequestNode(state: GraphState): Promise<Partial<GraphSt
 
   const response = await withAiRetry(
     () =>
-      model.invoke(buildUnderstandRequestMessages(state.prompt, existingBlueprint), {
+      model.invoke(buildUnderstandRequestMessages(promptWithFiles(state), existingBlueprint), {
         callbacks,
       }),
     { label: "understand_request" },
@@ -218,7 +228,7 @@ async function generateBlueprintNode(state: GraphState): Promise<Partial<GraphSt
   const structuredModel = createStructuredBlueprintModel({ temperature: 0.2 });
 
   const messages = buildGenerateBlueprintMessages({
-    prompt: state.prompt,
+    prompt: promptWithFiles(state),
     understoodSummary: state.understoodSummary,
     examples: state.examples,
     existingBlueprint: state.existingBlueprint,
@@ -455,6 +465,7 @@ export type AgentGraphInput = {
   workspaceId: string;
   userId: string;
   prompt: string;
+  fileContext?: string;
 };
 
 export type AgentGraphResult = {

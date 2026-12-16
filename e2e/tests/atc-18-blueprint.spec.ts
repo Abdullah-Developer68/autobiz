@@ -1,4 +1,4 @@
-// ATC-18: prompt -> generated blueprint -> approve (preview step is out of scope in the 30% build).
+// ATC-18: prompt -> generated blueprint -> approve -> site build starts in the Preview tab.
 import { expect, test } from "@playwright/test";
 import { signUp } from "../support/auth";
 
@@ -29,8 +29,13 @@ test.describe("ATC-18 prompt to approved blueprint", () => {
       timeout: 180_000,
     });
 
-    // Approve and check the status changes.
+    // Approving starts a site build and switches to the Preview tab (SPEC 7 item 6).
     await page.getByRole("button", { name: "Approve blueprint" }).click();
+    await expect(page.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: "Building your site" })).toBeVisible();
+
+    // The blueprint itself is now approved.
+    await page.getByRole("tab", { name: "Blueprint" }).click();
     await expect(blueprint.getByTestId("blueprint-status")).toHaveText(/approved/i);
   });
 });

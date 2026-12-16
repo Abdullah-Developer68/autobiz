@@ -1,5 +1,5 @@
 // Web-only chat types shared by the chat store, the sample transcript and the chat components.
-import type { AgentStep } from "@autobiz/types";
+import type { AgentRunKind, AgentStep, ProjectFile, ProjectFileKind } from "@autobiz/types";
 
 export type RunStepStatus = "pending" | "started" | "retrying" | "completed";
 
@@ -21,6 +21,29 @@ export const AGENT_STEP_ORDER: ReadonlyArray<{ step: AgentStep; label: string }>
   { step: "persist_blueprint", label: "Save a new version" },
   { step: "reply", label: "Write a summary" },
 ];
+
+// Website build / edit steps (SPEC 13); sandbox and code steps run at the same time
+export const SITE_STEP_ORDER: ReadonlyArray<{ step: AgentStep; label: string }> = [
+  { step: "read_context", label: "Read the blueprint and files" },
+  { step: "generate_code", label: "Write the page code" },
+  { step: "prepare_sandbox", label: "Prepare the Daytona sandbox" },
+  { step: "write_files", label: "Save files to the sandbox" },
+  { step: "start_preview", label: "Load the live preview" },
+  { step: "reply", label: "Write a summary" },
+];
+
+export function stepOrderFor(kind: AgentRunKind) {
+  return kind === "blueprint" ? AGENT_STEP_ORDER : SITE_STEP_ORDER;
+}
+
+// File chip in the composer while it uploads and after
+export type ComposerAttachment = {
+  localId: string;
+  name: string;
+  kind: ProjectFileKind;
+  status: "uploading" | "ready" | "failed";
+  file: ProjectFile | null;
+};
 
 // Icons the chat can show on tool-step lines and suggestion chips
 export type ChatIconName =

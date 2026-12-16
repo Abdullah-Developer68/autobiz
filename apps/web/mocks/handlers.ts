@@ -509,6 +509,27 @@ export const handlers = [
     });
   }),
 
+  // Website and uploads: mock mode has no sandbox, so the site is never built
+  http.get("*/api/projects/:projectId/site", async ({ request, params }) => {
+    await delay(80);
+    return jsonWithCors(request, {
+      site: {
+        projectId: String(params.projectId),
+        status: "none",
+        previewPath: null,
+        files: [],
+        error: null,
+        builtAt: null,
+        updatedAt: null,
+      },
+    });
+  }),
+
+  http.get("*/api/projects/:projectId/files", async ({ request }) => {
+    await delay(80);
+    return jsonWithCors(request, { files: [] });
+  }),
+
   // Blueprints
   http.get("*/api/projects/:projectId/blueprints", async ({ request, params }) => {
     await delay(100);
@@ -646,6 +667,8 @@ export const handlers = [
         role: "user",
         content: body.prompt,
         runId,
+        attachments: [],
+        element: null,
         createdAt: nowIso,
       },
     ];
@@ -769,6 +792,8 @@ export const handlers = [
             role: "assistant",
             content: replyText,
             runId,
+            attachments: [],
+            element: null,
             createdAt: new Date().toISOString(),
           },
         ];

@@ -28,12 +28,25 @@ export const agentRunStatusEnum = pgEnum("agent_run_status", [
   "failed",
 ]);
 
+export const agentRunKindEnum = pgEnum("agent_run_kind", ["blueprint", "build", "edit"]);
+
 export const agentRunEventTypeEnum = pgEnum("agent_run_event_type", [
   "step",
   "token",
   "blueprint",
+  "code",
+  "site",
   "error",
   "done",
+]);
+
+export const projectFileKindEnum = pgEnum("project_file_kind", ["document", "image"]);
+
+export const projectSiteStatusEnum = pgEnum("project_site_status", [
+  "building",
+  "ready",
+  "error",
+  "stopped",
 ]);
 
 export const embeddingSourceTypeEnum = pgEnum("embedding_source_type", [

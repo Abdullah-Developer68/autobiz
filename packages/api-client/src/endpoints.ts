@@ -1,7 +1,13 @@
 // Typed endpoint functions covering every HTTP route in SPEC Section 8.
 import type {
   ActivateWorkspaceResponse,
+  ApproveBlueprintBody,
   ApproveBlueprintResponse,
+  BuildSiteBody,
+  BuildSiteResponse,
+  GetSiteResponse,
+  ListProjectFilesResponse,
+  UploadProjectFilesResponse,
   CreateCredentialBody,
   CreateCredentialResponse,
   CreateProjectBody,
@@ -31,7 +37,7 @@ import type {
   UpdateMemberRoleBody,
   UpdateMemberRoleResponse,
 } from "@autobiz/types";
-import { apiFetch, type RequestOptions } from "./client";
+import { apiFetch, getApiBaseUrl, type RequestOptions } from "./client";
 
 type CallOpts = Pick<RequestOptions, "signal" | "baseUrl" | "headers">;
 
@@ -150,11 +156,62 @@ export function listBlueprints(
 export function approveBlueprint(
   projectId: string,
   blueprintId: string,
+  body: ApproveBlueprintBody = {},
   opts?: CallOpts,
 ): Promise<ApproveBlueprintResponse> {
   return apiFetch<ApproveBlueprintResponse>(
     `/api/projects/${encodeURIComponent(projectId)}/blueprints/${encodeURIComponent(blueprintId)}/approve`,
-    { ...opts, method: "POST" },
+    { ...opts, method: "POST", body },
+  );
+}
+
+export function listProjectFiles(
+  projectId: string,
+  opts?: CallOpts,
+): Promise<ListProjectFilesResponse> {
+  return apiFetch<ListProjectFilesResponse>(
+    `/api/projects/${encodeURIComponent(projectId)}/files`,
+    opts,
+  );
+}
+
+export function uploadProjectFiles(
+  projectId: string,
+  files: ReadonlyArray<File>,
+  opts?: CallOpts,
+): Promise<UploadProjectFilesResponse> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+  return apiFetch<UploadProjectFilesResponse>(
+    `/api/projects/${encodeURIComponent(projectId)}/files`,
+    { ...opts, method: "POST", body: form },
+  );
+}
+
+// Direct URL for <img> tags (cookie auth, same site)
+export function fileContentUrl(fileId: string): string {
+  return `${getApiBaseUrl()}/api/files/${encodeURIComponent(fileId)}/content`;
+}
+
+export function getSite(
+  projectId: string,
+  query: { wake?: boolean } = {},
+  opts?: CallOpts,
+): Promise<GetSiteResponse> {
+  return apiFetch<GetSiteResponse>(
+    `/api/projects/${encodeURIComponent(projectId)}/site${query.wake ? "?wake=1" : ""}`,
+    opts,
+  );
+}
+
+export function buildSite(
+  projectId: string,
+  body: BuildSiteBody = {},
+  opts?: CallOpts,
+): Promise<BuildSiteResponse> {
+  return apiFetch<BuildSiteResponse>(
+    `/api/projects/${encodeURIComponent(projectId)}/site/build`,
+    { ...opts, method: "POST", body },
   );
 }
 

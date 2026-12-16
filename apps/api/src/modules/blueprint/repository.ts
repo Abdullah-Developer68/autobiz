@@ -42,6 +42,18 @@ export const blueprintRepository = {
     return row ? toBlueprintRecord(row) : null;
   },
 
+  // Newest approved version: the one the website is built from
+  async findLatestApprovedByProject(projectId: string): Promise<BlueprintRecord | null> {
+    const [row] = await db
+      .select()
+      .from(blueprints)
+      .where(and(eq(blueprints.projectId, projectId), eq(blueprints.status, "approved")))
+      .orderBy(desc(blueprints.version))
+      .limit(1);
+
+    return row ? toBlueprintRecord(row) : null;
+  },
+
   async findByIdAndProject(
     blueprintId: string,
     projectId: string,

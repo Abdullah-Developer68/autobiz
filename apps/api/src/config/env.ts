@@ -14,6 +14,9 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   API_PUBLIC_URL: z.string().url().default("http://localhost:4000"),
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+  // Generated sites are served from their own origin so their code never runs on the API origin
+  PREVIEW_PORT: z.coerce.number().int().positive().default(4100),
+  PREVIEW_PUBLIC_URL: z.string().url().default("http://localhost:4100"),
 
   DATABASE_URL: z.string().min(1).optional(),
   DATABASE_URL_SESSION: z.string().min(1).optional(),
@@ -24,7 +27,13 @@ const EnvSchema = z.object({
   VAULT_ENCRYPTION_KEY: z.string().min(1).optional(),
 
   OPENROUTER_API_KEY: z.string().min(1).optional(),
-  OPENROUTER_CHAT_MODEL: z.string().default("meta/muse-ember-1.1:free"),
+  OPENROUTER_CHAT_MODEL: z.string().default("meta/muse-ember-1.1"),
+  // Model that writes website code (SPEC 4 and 13)
+  OPENROUTER_SITE_MODEL: z.string().default("meta/muse-ember-1.1"),
+  // Fast, cheap fallbacks for code when the site model is region-blocked or busy
+  OPENROUTER_SITE_FALLBACK_MODELS: z
+    .string()
+    .default("z-ai/glm-5.3,nvidia/nemotron-3.5-super-vl:free"),
   OPENROUTER_FALLBACK_MODELS: z
     .string()
     .default("nvidia/nemotron-3.5-super-vl:free,z-ai/glm-5.3:free"),

@@ -15,7 +15,9 @@ export type TelemetryEvent =
   | "prompt_submitted"
   | "blueprint_generated"
   | "blueprint_approved"
-  | "agent_run_failed";
+  | "agent_run_failed"
+  | "site_built"
+  | "site_edited";
 
 export type TelemetryContext = {
   distinctId: string;

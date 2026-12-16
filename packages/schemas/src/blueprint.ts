@@ -83,11 +83,21 @@ export const ApproveBlueprintParamsSchema = z.object({
   blueprintId: UuidSchema,
 });
 
+// The thread the build run reports into (the open chat); a new one is made when absent
+// Body is optional; older clients send none
+export const ApproveBlueprintBodySchema = z
+  .object({
+    threadId: UuidSchema.optional(),
+  })
+  .default({});
+
 export const ApproveBlueprintResponseSchema = z.object({
   blueprint: BlueprintRecordSchema,
   provisioning: z.object({
-    status: z.literal("queued"),
+    status: z.enum(["queued", "failed"]),
     message: z.string().min(1),
+    runId: UuidSchema.optional(),
+    threadId: UuidSchema.optional(),
   }),
 });
 
@@ -104,4 +114,5 @@ export type BlueprintRecord = z.infer<typeof BlueprintRecordSchema>;
 export type ListBlueprintsParams = z.infer<typeof ListBlueprintsParamsSchema>;
 export type ListBlueprintsResponse = z.infer<typeof ListBlueprintsResponseSchema>;
 export type ApproveBlueprintParams = z.infer<typeof ApproveBlueprintParamsSchema>;
+export type ApproveBlueprintBody = z.infer<typeof ApproveBlueprintBodySchema>;
 export type ApproveBlueprintResponse = z.infer<typeof ApproveBlueprintResponseSchema>;

@@ -20,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatShortTimestamp } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
+import { useNewThread } from "@/lib/use-new-thread";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useChatActions, useRunStatus } from "@/stores/chat";
 import { useLayoutActions } from "@/stores/layout";
@@ -29,7 +30,8 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
   const projectId = useActiveProjectId();
   const activeThreadId = useActiveThreadId();
   const runStatus = useRunStatus();
-  const { threadSelected, newThreadStarted } = useChatActions();
+  const { threadSelected } = useChatActions();
+  const { startNewThread, disabled: newThreadDisabled } = useNewThread(projectId);
   const { canEdit } = useActiveWorkspace();
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -94,8 +96,8 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     icon={<SquarePen aria-hidden="true" />}
-                    disabled={isRunning}
-                    onSelect={() => newThreadStarted()}
+                    disabled={newThreadDisabled}
+                    onSelect={() => void startNewThread()}
                   >
                     New chat
                   </DropdownMenuItem>
@@ -106,8 +108,8 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
           <Tooltip content="New chat">
             <IconButton
               label="New chat"
-              disabled={!canEdit || isRunning || !projectId}
-              onClick={() => newThreadStarted()}
+              disabled={newThreadDisabled}
+              onClick={() => void startNewThread()}
             >
               <SquarePen aria-hidden="true" />
             </IconButton>

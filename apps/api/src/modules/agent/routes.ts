@@ -32,6 +32,9 @@ agentRouter.post(
         userId: req.auth!.user.id,
         threadId: body.threadId,
         prompt: body.prompt,
+        target: body.target,
+        attachmentIds: body.attachmentIds,
+        element: body.element,
       });
       res.status(202).json(result);
     } catch (err) {

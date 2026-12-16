@@ -16,8 +16,10 @@ Read before coding: `docs/rules/types.md`, `docs/rules/state-management.md`, `do
 | Module 2 – Requirement Parsing & App Schema Generator | Natural-language prompt → structured, Zod-validated **blueprint** of the app to generate; versioned blueprints; review & approve; re-prompt to revise; retrieval of similar example blueprints with pgvector | FR3.2, FR3.6, FR4.1, FR4.2, FR4.3, FR4.4, FR4.5 (approval only; Daytona provisioning is out of scope) |
 | Module 1 – Core AI Agent Orchestration Runtime | Agent "Byte": per-project chat threads, LangGraph run state machine, background job dispatch via Upstash QStash, live progress + token streaming to the browser over SSE | FR5.3, FR5.7 |
 | Module 8 – Product Telemetry (PostHog) | PostHog for the **platform itself**: product analytics, error tracking, and LLM (AI) analytics | FR13.2 (funnel definition), FR13.3 (exception capture) — applied to the platform |
+| Module 3 + 6 slice – Website builder (Section 13) | After approval Byte writes a small Next.js site, runs it in a Daytona sandbox and shows it live in the Preview tab; chat edits (with an element picked in the preview) change the running site; PDF/DOCX/TXT/MD/CSV/JSON and image uploads feed the model | FR5.1, FR5.2 (Daytona preview through the API proxy instead of signed URLs), FR5.3, FR5.5, FR6.1, FR6.2, FR6.5, and two new requirements: FR3.7 (upload documents and images; text is parsed for the AI) and FR5.9 (pick an element in the preview and send it to the chat) |
 
-Out of scope for 30%: Daytona sandboxes (Module 3), self-healing (4), live canvas/preview (6),
+Out of scope for 30%: the rest of Daytona sandboxes (Module 3: snapshots, quotas, multi-file
+apps), self-healing (4) beyond one compile-error repair, the rest of the live canvas (6),
 BYOA deployment (7), video (9), social (10), Expo mobile app (11 — only an empty `apps/mobile`
 placeholder), deployment-gate Playwright suite (12). Email OTP / social login / Resend are
 described in the report but not built yet; only email + password is built.
@@ -66,13 +68,21 @@ fetching, caching, mutations), react-hook-form 7 + zod 4, better-auth (client), 
 
 | Purpose | Model | Notes |
 |---|---|---|
-| Chat + structured blueprint generation | `meta/muse-ember-1.1:free` (primary) | Supports structured outputs and tool calling, 1M context |
-| Automatic fallback | `nvidia/nemotron-3.5-super-vl:free`, then `z-ai/glm-5.3:free` | Sent with OpenRouter's `models` fallback array; used when the primary is rate-limited or region-blocked |
+| Chat, blueprint and website code generation | `meta/muse-ember-1.1` (primary, paid: $0.07 / $0.35 per million input / output tokens) | 1M context; the `:free` variant no longer exists |
+| Automatic fallback | `nvidia/nemotron-3.5-super-vl:free`, then `z-ai/glm-5.3:free` | Sent with OpenRouter's `models` fallback array; used when the primary is rate-limited or region-blocked (Muse Ember's providers refuse some regions) |
+| Website code fallback | `z-ai/glm-5.3` (paid, about $0.002 per page), then `nvidia/nemotron-3.5-super-vl:free` | `OPENROUTER_SITE_FALLBACK_MODELS`; GLM answers in seconds, the free reasoning model takes over a minute |
 | Embeddings | `nvidia/nemotron-3.5-embed-1b:free` | Request `dimensions: 1024`; stored in pgvector `vector(1024)` with an HNSW cosine index |
 
 All model ids come from env vars (`OPENROUTER_CHAT_MODEL`, `OPENROUTER_FALLBACK_MODELS`
 comma-separated, `OPENROUTER_EMBED_MODEL`, `EMBEDDING_DIMENSIONS=1024`). OpenRouter base URL:
 `https://openrouter.ai/api/v1`. Every LLM call has a timeout and up to 2 retries with backoff.
+
+**Cost rule (budget: $10 of credits).** Prompts are short and give the model one small task:
+system prompts stay under ~120 words, the website task is one file (`app/page.tsx`), uploaded
+document text is cut to 4,000 characters per run, edits send only the current page plus the
+picked element, code calls set `max_tokens` 10,000 and reasoning
+effort `low`. Fixed files (package.json, layout, config, inspector script) come from a template,
+never from the model. Replies after a build or edit are templated (no extra LLM call).
 
 How the two AI libraries split the work:
 - **LangGraph (LangChain TS)** runs the agent's workflow state machine (Section 7). LLM calls
@@ -152,9 +162,11 @@ Tables built now (names match the report's data dictionary):
 | `blueprints` | platform | id, project_id, version (int, unique per project), status (`draft` \| `approved` \| `superseded`), source_prompt, content jsonb (BlueprintSchema), created_by, created_at, approved_at |
 | `api_credentials` | platform | id, workspace_id, provider, label, ciphertext, iv, auth_tag, last4, created_by, created_at (AES-256-GCM, key from `VAULT_ENCRYPTION_KEY`) |
 | `chat_threads` | platform | id, project_id, title, created_by, created_at |
-| `chat_messages` | platform | id, thread_id, role (`user` \| `assistant` \| `system`), content, run_id, created_at |
-| `agent_runs` | platform | id, project_id, thread_id, status (`queued` \| `running` \| `succeeded` \| `failed`), current_step, error, attempts, created_at, finished_at |
-| `agent_run_events` | platform | id (bigserial), run_id, type (`step` \| `token` \| `blueprint` \| `error` \| `done`), payload jsonb, created_at |
+| `chat_messages` | platform | id, thread_id, role (`user` \| `assistant` \| `system`), content, run_id, attachments jsonb (`[{ fileId, name, kind }]`), element jsonb (picked preview element or null), created_at |
+| `agent_runs` | platform | id, project_id, thread_id, kind (`blueprint` \| `build` \| `edit`), status (`queued` \| `running` \| `succeeded` \| `failed`), current_step, error, attempts, created_at, finished_at |
+| `agent_run_events` | platform | id (bigserial), run_id, type (`step` \| `token` \| `blueprint` \| `code` \| `site` \| `error` \| `done`), payload jsonb, created_at |
+| `project_files` | platform | id, project_id, uploaded_by, name, mime, size, kind (`document` \| `image`), text (extracted, max 50,000 chars), data bytea, created_at |
+| `project_sites` | platform | project_id (PK), sandbox_id, status (`building` \| `ready` \| `error` \| `stopped`), files jsonb (path → source of generated files), error, built_at, updated_at |
 | `embeddings` | platform | id, workspace_id (null for global examples), project_id, source_type (`example_blueprint` \| `blueprint` \| `prompt`), source_id, content, embedding vector(1024) (HNSW, cosine), created_at |
 
 Seed: 6 global example blueprints (e.g. bakery storefront, gym booking, SaaS CRM, clinic
@@ -177,9 +189,15 @@ appointments, restaurant ordering, freelancer portfolio) with their embeddings, 
    events after `Last-Event-ID`, then streams live ones, then closes on `done`/`error`.
 5. Local development uses the QStash **local mode** server (`npx @upstash/qstash-cli dev`);
    tests use `JOB_DISPATCH=inline` (handler called directly, no QStash).
-6. Approving: `POST /api/projects/:projectId/blueprints/:blueprintId/approve` (owner/editor) →
-   blueprint `approved`, project `approved`, audit log, PostHog event. Provisioning a sandbox is
-   a no-op stub that records "provisioning queued" for the later Daytona module.
+6. Approving: `POST /api/projects/:projectId/blueprints/:blueprintId/approve` (owner/editor,
+   body `{ threadId? }`) → blueprint `approved`, project `approved`, audit log, PostHog event,
+   then a **build** run starts in that thread (Section 13) and the response returns its
+   `{ runId, threadId }`.
+7. Run kinds: `blueprint` (steps above), `build` and `edit` (Section 13). `POST .../runs` picks
+   the kind: `target: "blueprint"` (blueprint tab requests) → blueprint; otherwise a project
+   whose blueprint is approved gets `edit` (or `build` when no site exists yet), any other
+   project gets `blueprint`. The body may carry `attachmentIds[]` (max 5 uploaded files) and
+   `element` (the element picked in the preview).
 
 **BlueprintSchema** (in `packages/schemas/blueprint.ts`) describes the app to generate:
 `appName, summary, targetUsers[], stack: { frontend: "Next.js", backend: "Convex", auth: "Clerk" },
@@ -205,7 +223,12 @@ get-session, organization endpoints.
 | GET `/api/projects/:projectId/blueprints` | viewer | version history |
 | POST `/api/projects/:projectId/blueprints/:blueprintId/approve` | editor | approve |
 | GET/POST `/api/projects/:projectId/threads`, GET `/api/threads/:threadId/messages` | viewer / editor | chat threads |
-| POST `/api/projects/:projectId/runs` | editor | start agent run (202) |
+| POST `/api/projects/:projectId/runs` | editor | start agent run (202) `{ threadId?, prompt, target?, attachmentIds?, element? }` → `{ runId, threadId, kind }` |
+| GET/POST `/api/projects/:projectId/files` | viewer / editor | list / upload files (multipart field `files`, max 5 files, 10 MB each) |
+| GET `/api/files/:fileId/content` | viewer | file bytes (images in chat chips) |
+| GET `/api/projects/:projectId/site` | viewer | website state + generated files; `?wake=1` restarts a stopped sandbox |
+| POST `/api/projects/:projectId/site/build` | editor | rebuild the website (starts a `build` run) |
+| ANY `/preview/:projectId/*` on port 4100 | public (like the sandbox URL) | reverse proxy to the project's Daytona sandbox (HTTP + HMR websocket) |
 | GET `/api/runs/:runId/events` | viewer | SSE progress stream |
 | GET/POST/DELETE `/api/workspaces/:id/credentials` | owner | API-key vault (returns only `last4`) |
 | GET `/api/workspaces/:id/audit-logs` | owner | audit log |
@@ -229,7 +252,7 @@ session cookies, no secrets in logs.
   workspace, exception autocapture.
 - API: `posthog-node`; Express error middleware calls `captureException`; business events:
   `user_signed_up`, `workspace_created`, `project_created`, `prompt_submitted`,
-  `blueprint_generated`, `blueprint_approved`, `agent_run_failed`.
+  `blueprint_generated`, `blueprint_approved`, `site_built`, `site_edited`, `agent_run_failed`.
 - LLM analytics: `@posthog/ai` LangChain callback handler + AI SDK tracing → `$ai_generation`
   events (model, tokens, latency, cost). `@posthog/ai/vercel` `withTracing` supports AI SDK
   v5/v6 models only; AI SDK v7 models (`specificationVersion: "v4"`) are passed through
@@ -251,6 +274,7 @@ session cookies, no secrets in logs.
 | — | Agent run pipeline with mocked OpenRouter | Vitest + MSW |
 | ATC-17 | Sign-up with consent reaches the dashboard | Playwright |
 | ATC-18 | Prompt → generated blueprint → approve (preview step skipped in 30%) | Playwright |
+| — | File parsing (PDF, DOCX, text), site prompt size limits, lucide icon guard, run-kind choice | Vitest |
 
 Philosophy: test critical behaviour that tends to break, not everything.
 
@@ -263,7 +287,9 @@ WEB_ORIGIN, OPENROUTER_API_KEY, OPENROUTER_CHAT_MODEL, OPENROUTER_FALLBACK_MODEL
 OPENROUTER_EMBED_MODEL, EMBEDDING_DIMENSIONS, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN,
 QSTASH_URL, QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY, JOB_DISPATCH
 (`qstash` | `inline`), API_PUBLIC_URL, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, VAULT_ENCRYPTION_KEY,
-DAYTONA_API_KEY (unused until Module 3).
+DAYTONA_API_KEY, OPENROUTER_SITE_MODEL (defaults to `meta/muse-ember-1.1`),
+OPENROUTER_SITE_FALLBACK_MODELS, PREVIEW_PORT (4100), PREVIEW_PUBLIC_URL.
+`apps/web/.env.local` also: NEXT_PUBLIC_PREVIEW_URL (defaults to `http://localhost:4100`).
 `apps/web/.env.local`: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_POSTHOG_KEY, NEXT_PUBLIC_POSTHOG_HOST.
 Every app ships a `.env.example` with names only. Real `.env` files are git-ignored.
 
@@ -301,7 +327,7 @@ naming the module that will deliver them, and never fake a success.
 | `/sign-up` | `ui_signup` | real; password strength meter; terms consent |
 | `/forgot-password` | `ui_recovery` (3 steps: e-mail, 6-digit code, new password) | UI only; e-mail delivery arrives with Resend later |
 | `/w/[slug]` | `ui_dashboard` (Home) | projects, AI-build count, recent activity (audit log) real; live apps, scheduled posts, reels, "Coming up this week" sample |
-| `/w/[slug]/p/[projectId]` | builder: `ui_newchat`, `ui_typing`, `ui_setup` (new project dialog), `ui_chatonly`, `ui_navtop`, `ui_collapsed`, `ui_expanded`, `ui_builder`, `ui_blueprint`, `ui_mobilepreview`, `ui_sandbox`, `ui_deploy`, `ui_share` | chat, runs (SSE), blueprints real; preview tab, device frames, sandbox states and deploy sheet sample |
+| `/w/[slug]/p/[projectId]` | builder: `ui_newchat`, `ui_typing`, `ui_setup` (new project dialog), `ui_chatonly`, `ui_navtop`, `ui_collapsed`, `ui_expanded`, `ui_builder`, `ui_blueprint`, `ui_mobilepreview`, `ui_sandbox`, `ui_deploy`, `ui_share` | chat, runs (SSE), blueprints, uploads, live preview (Daytona iframe), code tab, element picker real; sandbox-states gallery and deploy sheet sample |
 | `/w/[slug]/p/[projectId]/analytics` | `ui_analytics`, `ui_presentation` (full-screen mode) | sample |
 | `/w/[slug]/studio` | `ui_storyboard`, `ui_video`, `ui_videoclip` | sample |
 | `/w/[slug]/marketing` | `ui_mkthub` | sample |
@@ -322,3 +348,60 @@ The Expo mobile screens (`ui_mm1`–`ui_mm5`) belong to Module 11 and are not pa
   request input, Regenerate, Approve and build.
 - Agent run progress renders as the "Building your app n/N" card (one row per run step with
   done time / spinner / queued); suggestion chips under the last reply.
+- **Preview tab** (real): the project's site in an iframe (`<PREVIEW_URL>/preview/<projectId>/`), framed
+  as desktop or inside the phone frame for mobile devices; states "Approve to build", "Building"
+  (live step list), "Waking sandbox", "Build failed" (Retry). No hard-coded storefront.
+- **Code tab** (real): the generated files; while a build or edit streams, `app/page.tsx` fills
+  in live.
+- **Select element**: the toolbar toggle turns on picking in the iframe (hover outline, click
+  to pick, Esc to stop). The picked element appears as a chip above the composer and is sent
+  with the next prompt.
+- **Composer attachments**: "+" opens a file picker (PDF, DOCX, TXT, MD, CSV, JSON, PNG, JPG,
+  WebP, SVG; 10 MB). Files upload at once and show as removable chips; sent messages show
+  them as chips too.
+- **New thread**: a "+" button next to "All threads" in the sidebar and the "New chat" button in
+  the chat top bar create a new thread in the current project right away; it appears at the top
+  of the thread list and becomes the active chat.
+
+---
+
+## 13. Website builder (Module 3 + 6 slice)
+
+**Sandbox.** One Daytona sandbox per project (`@daytonaio/sdk`, `language: "typescript"`,
+`public: true`, auto-stop after 15 idle minutes, label `app=autobiz`). The site lives in
+`/home/daytona/site`: a fixed template (Next.js 16, React 19, lucide-react, Tailwind via the
+`@tailwindcss/browser` script, `basePath: /preview/<projectId>`) plus the generated
+`app/page.tsx` and uploaded images in `public/uploads/`. `next dev` runs in a Daytona session
+on port 3000. Stopped sandboxes are started again on the next build, edit or `?wake=1`.
+
+**Preview proxy.** Browsers get a warning page from Daytona's preview domain, so the API
+process proxies `/preview/:projectId/*` to the sandbox with the `X-Daytona-Skip-Preview-Warning`
+header (HTTP and the HMR websocket). It listens on its **own port** (`PREVIEW_PORT`, 4100), so
+generated code never runs on the API origin; cookies are stripped in both directions and
+responses may only be framed by `WEB_ORIGIN` (`frame-ancestors`). The web iframe is also
+sandboxed (`allow-scripts allow-same-origin allow-forms allow-popups`, no top navigation).
+
+**Build run** (`kind: build`) steps: `read_context` (approved blueprint + uploaded files) →
+`generate_code` (one LLM call, streamed to the Code tab as `code` events) → `prepare_sandbox`
+(create or start, write the template, `npm install` once) → `write_files` → `start_preview`
+(start `next dev` if needed and load the page; on a compile error, one repair call with the
+error text) → `reply` (templated). A `site` event carries the new state; `done` ends the run.
+
+**Edit run** (`kind: edit`): `read_context` (current `app/page.tsx`, picked element, new
+attachments) → `generate_code` (returns the full updated page) → `write_files` →
+`start_preview` (HMR reloads the iframe; one repair on compile error) → `reply`.
+
+**Guards.** Code fences are stripped; imports other than `react`, `next/*` and `lucide-react`
+are removed; unknown lucide icon names are replaced with a safe icon; a page that is not a
+default-exported component fails the run with a clear error.
+
+**Element picker protocol** (`postMessage`, inspector script in the template): parent →
+iframe `{ type: "autobiz:pick", on: boolean }`; iframe → parent
+`{ type: "autobiz:picked", element: { selector, tag, text, html } }` (text ≤ 160, html ≤ 600
+chars) and `{ type: "autobiz:pick-ended" }` on Esc. The parent only accepts messages from the
+preview origin, and the iframe only from `WEB_ORIGIN`.
+
+**Uploads.** `multer` (memory, 10 MB, 5 files). Text extraction: PDF with `unpdf`, DOCX with
+`mammoth`, TXT/MD/CSV/JSON read as UTF-8. Images are stored as bytes and copied into the
+sandbox's `public/uploads/` so the model can use them (`/preview/<projectId>/uploads/<name>`).
+Blueprint runs also receive the attached document text (cut to 4,000 characters).

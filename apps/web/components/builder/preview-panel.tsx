@@ -1,8 +1,8 @@
-// Right-hand Builder preview panel: 61px toolbar (tabs, navigation, element tools, device menu,
-// share, publish rocket tooltip) and framed content stage (Storefront, Mobile, Sandbox, Code, Blueprint).
+// Right-hand Builder preview panel: 61px toolbar (tabs, navigation, element picker, device menu,
+// share, publish rocket tooltip) and framed content stage (live site, Mobile, Sandbox, Code, Blueprint).
 "use client";
 
-import { useBlueprints, useProject } from "@autobiz/api-client";
+import { useBlueprints, useProject, useSite } from "@autobiz/api-client";
 import {
   ArrowLeft,
   Check,
@@ -27,6 +27,7 @@ import {
 import { BlueprintPanel } from "@/components/blueprint";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
+import { previewSrc } from "@/lib/preview";
 import { useIsSampleProject } from "@/lib/sample/builder";
 import { useModuleToast } from "@/lib/sample/modules";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,7 @@ import type { PreviewDevice, PreviewTab } from "@/types/builder";
 import { CodeView } from "./code-view";
 import { MobilePreview } from "./mobile-preview";
 import { SandboxStateCard, SandboxStatesGrid, StateCardButton } from "./sandbox-states";
-import { Storefront } from "./storefront";
+import { SiteStage } from "./site-stage";
 
 const DEVICE_OPTIONS: ReadonlyArray<{ id: PreviewDevice; label: string; Icon: LucideIcon }> = [
   { id: "desktop", label: "Desktop", Icon: Monitor },
@@ -71,6 +72,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
     deviceSelected,
     sandboxStatesShown,
     previewReloaded,
+    siteFrameReloaded,
     elementSelectToggled,
     deploySheetOpened,
   } = useBuilderActions();
@@ -82,6 +84,9 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
 
   const projectQuery = useProject(projectId);
   const blueprintsQuery = useBlueprints(projectId);
+  const siteQuery = useSite(projectId, { wake: true });
+  const siteReady = siteQuery.data?.site.status === "ready";
+  const previewPath = siteQuery.data?.site.previewPath ?? null;
 
   const projectName = projectQuery.data?.project.name ?? "Crumb & Co.";
   const hasApprovedBlueprint = Boolean(
@@ -93,12 +98,14 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
   const activeDeviceOption = DEVICE_OPTIONS.find((d) => d.id === device) ?? DEVICE_OPTIONS[0]!;
   const ActiveDeviceIcon = activeDeviceOption.Icon;
 
+  // Shares the live site when it runs, else the builder page
   const handleShare = async () => {
+    const link = siteReady && previewPath ? previewSrc(previewPath) : window.location.href;
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(link);
       toastPushed({ title: "Preview link copied", variant: "success" });
     } catch {
-      toastPushed({ title: "Share link ready", description: window.location.href });
+      toastPushed({ title: "Share link ready", description: link });
     }
   };
 
@@ -189,7 +196,10 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
           <button
             type="button"
             aria-label="Reload preview"
-            onClick={previewReloaded}
+            onClick={() => {
+              previewReloaded();
+              siteFrameReloaded();
+            }}
             className="inline-flex size-7 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
           >
             <RotateCw className="size-3.5" aria-hidden="true" />
@@ -204,11 +214,13 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
             <button
               type="button"
               aria-label="Select element"
+              title={siteReady ? "Pick an element to change it" : "Available when the site is running"}
               aria-pressed={elementSelect}
+              disabled={!siteReady}
               onClick={elementSelectToggled}
               className={cn(
-                "inline-flex size-[26px] items-center justify-center rounded-full transition-colors",
-                elementSelect ? "bg-ab-raised text-ab-ink" : "text-ab-muted hover:text-ab-ink",
+                "inline-flex size-[26px] items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                elementSelect ? "bg-[#1E2D22] text-ab-accent" : "text-ab-muted hover:text-ab-ink",
               )}
             >
               <SquareDashedMousePointer className="size-3.5" aria-hidden="true" />
@@ -330,7 +342,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
                   state={{
                     kind: "suspended",
                     title: "Preview starts after approval",
-                    body: "Approve your blueprint to start code generation. Live Daytona microVM sandboxes arrive with Module 3.",
+                    body: "Approve your blueprint and Byte writes the site, runs it in a Daytona sandbox and shows it here.",
                   }}
                   actions={
                     <StateCardButton onClick={() => previewTabSelected("blueprint")}>
@@ -342,9 +354,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
             ) : isMobile ? (
               <MobilePreview />
             ) : (
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <Storefront />
-              </div>
+              <SiteStage />
             ))}
         </div>
       </div>

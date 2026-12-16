@@ -1,5 +1,11 @@
 // Drizzle repository for per-project chat threads and messages.
-import type { ChatMessage, ChatMessageRole, ChatThread } from "@autobiz/types";
+import type {
+  ChatMessage,
+  ChatMessageRole,
+  ChatThread,
+  MessageAttachment,
+  PickedElement,
+} from "@autobiz/types";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "../../db/client";
 import { chatMessages, chatThreads } from "../../db/schema/index";
@@ -21,6 +27,8 @@ function toChatMessage(row: typeof chatMessages.$inferSelect): ChatMessage {
     role: row.role,
     content: row.content,
     runId: row.runId,
+    attachments: row.attachments,
+    element: row.element ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -77,6 +85,14 @@ export const chatRepository = {
     return toChatThread(row);
   },
 
+  // Names an empty "+" thread after its first message
+  async renameThreadIfTitled(threadId: string, currentTitle: string, title: string): Promise<void> {
+    await db
+      .update(chatThreads)
+      .set({ title })
+      .where(and(eq(chatThreads.id, threadId), eq(chatThreads.title, currentTitle)));
+  },
+
   async listMessagesByThread(threadId: string): Promise<ChatMessage[]> {
     const rows = await db
       .select()
@@ -93,6 +109,8 @@ export const chatRepository = {
     role: ChatMessageRole;
     content: string;
     runId?: string | null;
+    attachments?: MessageAttachment[];
+    element?: PickedElement | null;
   }): Promise<ChatMessage> {
     const [row] = await db
       .insert(chatMessages)
@@ -102,6 +120,8 @@ export const chatRepository = {
         role: input.role,
         content: input.content,
         runId: input.runId ?? null,
+        attachments: input.attachments ?? [],
+        element: input.element ?? null,
       })
       .returning();
 

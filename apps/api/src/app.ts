@@ -17,6 +17,9 @@ import { chatRouter } from "./modules/chat/routes";
 import { projectRouter } from "./modules/project/routes";
 import { telemetryRouter } from "./modules/telemetry/routes";
 import { vaultRouter } from "./modules/vault/routes";
+import { filesRouter } from "./modules/files/routes";
+import { previewProxy } from "./modules/site/proxy";
+import { siteRouter } from "./modules/site/routes";
 import { workspaceRouter } from "./modules/workspace/routes";
 
 export function createApp(): Express {
@@ -63,6 +66,8 @@ export function createApp(): Express {
   app.use("/api", blueprintRouter);
   app.use("/api", chatRouter);
   app.use("/api", agentRouter);
+  app.use("/api", filesRouter);
+  app.use("/api", siteRouter);
   app.use("/api", vaultRouter);
   app.use("/api", auditRouter);
   app.use("/api", telemetryRouter);
@@ -70,5 +75,17 @@ export function createApp(): Express {
   app.use(notFoundHandler);
   app.use(errorHandler);
 
+  return app;
+}
+
+// Separate app on PREVIEW_PORT that only proxies /preview/:projectId/* to the Daytona sandboxes
+export function createPreviewApp(): Express {
+  const app = express();
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(previewProxy);
+  app.use((_req, res) => {
+    res.status(404).type("text/plain").send("Not found");
+  });
   return app;
 }

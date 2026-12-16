@@ -547,7 +547,16 @@ const crumbMainMessage = (
   role: ChatMessage["role"],
   content: string,
   createdAt: string,
-): ChatMessage => ({ id, threadId: MOCK_IDS.threadCrumbMain, role, content, runId: null, createdAt });
+): ChatMessage => ({
+  id,
+  threadId: MOCK_IDS.threadCrumbMain,
+  role,
+  content,
+  runId: null,
+  attachments: [],
+  element: null,
+  createdAt,
+});
 
 export const INITIAL_MESSAGES: ChatMessage[] = [
   crumbMainMessage(
@@ -606,6 +615,8 @@ export const INITIAL_MESSAGES: ChatMessage[] = [
     role: "user",
     content: "How should morning pickup slots handle rush hour between 7am and 9am?",
     runId: null,
+    attachments: [],
+    element: null,
     createdAt: daysAgo(1),
   },
   {
@@ -615,6 +626,8 @@ export const INITIAL_MESSAGES: ChatMessage[] = [
     content:
       "I modeled PickupSlot with a per-slot capacity and booked counter so checkout enforces limits atomically in Convex.",
     runId: null,
+    attachments: [],
+    element: null,
     createdAt: daysAgo(1),
   },
 ];

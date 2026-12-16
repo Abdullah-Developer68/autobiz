@@ -59,7 +59,9 @@ export async function apiFetch<TResponse>(
     ...options.headers,
   };
 
-  if (options.body !== undefined) {
+  // FormData bodies (file uploads) set their own multipart Content-Type
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -67,7 +69,11 @@ export async function apiFetch<TResponse>(
     method: options.method ?? "GET",
     credentials: "include",
     headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body: isForm
+      ? (options.body as FormData)
+      : options.body !== undefined
+        ? JSON.stringify(options.body)
+        : undefined,
     signal: options.signal,
   });
 

@@ -8,7 +8,7 @@ import type {
 import { AppError } from "../../middleware/errors";
 import { chatRepository } from "./repository";
 
-const DEFAULT_THREAD_TITLE = "New conversation";
+export const DEFAULT_THREAD_TITLE = "New conversation";
 
 export function deriveThreadTitle(prompt: string): string {
   const normalized = prompt.replace(/\s+/g, " ").trim();

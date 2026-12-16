@@ -1,13 +1,23 @@
 // Chat and live agent run domain store (thread selection, composer, SSE progress steps, tokens).
-import type { StepEventPayload } from "@autobiz/types";
+import type {
+  AgentRunKind,
+  MessageAttachment,
+  PickedElement,
+  ProjectFile,
+  StepEventPayload,
+} from "@autobiz/types";
 import { create } from "zustand";
-import { AGENT_STEP_ORDER, type RunStepProgress } from "@/types/chat";
+import { stepOrderFor, type ComposerAttachment, type RunStepProgress } from "@/types/chat";
 
 type OptimisticMessage = {
   id: string;
   content: string;
+  attachments: MessageAttachment[];
+  element: PickedElement | null;
   createdAt: string;
 };
+
+const MAX_ATTACHMENTS = 5;
 
 type RunErrorState = {
   code: string;
@@ -30,7 +40,19 @@ type ChatActions = {
   draftRestored: (value: string) => void;
   initialPromptQueued: (projectId: string, prompt: string) => void;
   initialPromptConsumed: () => void;
-  runStarted: (runId: string, threadId: string, prompt: string) => void;
+  runStarted: (
+    runId: string,
+    threadId: string,
+    prompt: string,
+    kind: AgentRunKind,
+    sent?: { attachments: MessageAttachment[]; element: PickedElement | null },
+  ) => void;
+  attachmentsUploadStarted: (items: ReadonlyArray<Omit<ComposerAttachment, "status" | "file">>) => void;
+  attachmentUploaded: (localId: string, file: ProjectFile) => void;
+  attachmentUploadFailed: (localId: string) => void;
+  attachmentRemoved: (localId: string) => void;
+  elementPicked: (element: PickedElement) => void;
+  elementCleared: () => void;
   stepEventReceived: (payload: StepEventPayload) => void;
   tokenEventReceived: (token: string) => void;
   runSucceeded: () => void;
@@ -43,6 +65,9 @@ type ChatState = {
   composerValue: string;
   pendingInitialPrompt: PendingInitialPrompt | null;
   activeRunId: string | null;
+  runKind: AgentRunKind | null;
+  composerAttachments: ComposerAttachment[];
+  pickedElement: PickedElement | null;
   runStatus: "idle" | "running" | "succeeded" | "failed";
   steps: RunStepProgress[];
   streamingReply: string;
@@ -56,8 +81,8 @@ type ChatState = {
   actions: ChatActions;
 };
 
-function createInitialSteps(): RunStepProgress[] {
-  return AGENT_STEP_ORDER.map((item) => ({
+function createInitialSteps(kind: AgentRunKind): RunStepProgress[] {
+  return stepOrderFor(kind).map((item) => ({
     step: item.step,
     label: item.label,
     status: "pending",
@@ -69,6 +94,9 @@ const useChatStore = create<ChatState>((set) => ({
   composerValue: "",
   pendingInitialPrompt: null,
   activeRunId: null,
+  runKind: null,
+  composerAttachments: [],
+  pickedElement: null,
   runStatus: "idle",
   steps: [],
   streamingReply: "",
@@ -83,7 +111,10 @@ const useChatStore = create<ChatState>((set) => ({
       set({
         activeThreadId: null,
         composerValue: "",
+        composerAttachments: [],
+        pickedElement: null,
         activeRunId: null,
+        runKind: null,
         runStatus: "idle",
         steps: [],
         streamingReply: "",
@@ -101,6 +132,7 @@ const useChatStore = create<ChatState>((set) => ({
           : {
               activeThreadId: threadId,
               activeRunId: null,
+              runKind: null,
               runStatus: "idle",
               steps: [],
               streamingReply: "",
@@ -116,6 +148,7 @@ const useChatStore = create<ChatState>((set) => ({
         activeThreadId: null,
         composerValue: "",
         activeRunId: null,
+        runKind: null,
         runStatus: "idle",
         steps: [],
         streamingReply: "",
@@ -126,23 +159,51 @@ const useChatStore = create<ChatState>((set) => ({
         runFinishedAt: null,
       }),
     composerInputChanged: (value) => set({ composerValue: value }),
+    attachmentsUploadStarted: (items) =>
+      set((state) => ({
+        composerAttachments: [
+          ...state.composerAttachments,
+          ...items.map((item) => ({ ...item, status: "uploading" as const, file: null })),
+        ].slice(0, MAX_ATTACHMENTS),
+      })),
+    attachmentUploaded: (localId, file) =>
+      set((state) => ({
+        composerAttachments: state.composerAttachments.map((item) =>
+          item.localId === localId ? { ...item, status: "ready", file, name: file.name } : item,
+        ),
+      })),
+    attachmentUploadFailed: (localId) =>
+      set((state) => ({
+        composerAttachments: state.composerAttachments.filter((item) => item.localId !== localId),
+      })),
+    attachmentRemoved: (localId) =>
+      set((state) => ({
+        composerAttachments: state.composerAttachments.filter((item) => item.localId !== localId),
+      })),
+    elementPicked: (element) => set({ pickedElement: element }),
+    elementCleared: () => set({ pickedElement: null }),
     promptSuggestionPicked: (prompt) => set({ composerValue: prompt }),
     draftRestored: (value) =>
       set((state) => (state.composerValue ? state : { composerValue: value })),
     initialPromptQueued: (projectId, prompt) =>
       set({ pendingInitialPrompt: { projectId, prompt } }),
     initialPromptConsumed: () => set({ pendingInitialPrompt: null }),
-    runStarted: (runId, threadId, prompt) =>
+    runStarted: (runId, threadId, prompt, kind, sent) =>
       set({
         activeRunId: runId,
         activeThreadId: threadId,
+        runKind: kind,
         runStatus: "running",
         composerValue: "",
-        steps: createInitialSteps(),
+        composerAttachments: [],
+        pickedElement: null,
+        steps: createInitialSteps(kind),
         streamingReply: "",
         optimisticUserMessage: {
           id: `optimistic-${Date.now()}`,
           content: prompt,
+          attachments: sent?.attachments ?? [],
+          element: sent?.element ?? null,
           createdAt: new Date().toISOString(),
         },
         runError: null,
@@ -158,10 +219,12 @@ const useChatStore = create<ChatState>((set) => ({
         if (existingIndex === -1) {
           return state;
         }
+        // Site runs prepare the sandbox while code is written, so steps overlap
+        const sequential = state.runKind === "blueprint";
         const nextSteps = state.steps.map((item, idx) => {
           if (idx !== existingIndex) {
             // Mark prior steps completed if the server skipped an explicit completion event.
-            if (idx < existingIndex && item.status !== "completed") {
+            if (sequential && idx < existingIndex && item.status !== "completed") {
               return { ...item, status: "completed" as const };
             }
             return item;
@@ -213,6 +276,9 @@ export const useComposerValue = () => useChatStore((s) => s.composerValue);
 export const usePendingInitialPrompt = () => useChatStore((s) => s.pendingInitialPrompt);
 export const useActiveRunId = () => useChatStore((s) => s.activeRunId);
 export const useRunStatus = () => useChatStore((s) => s.runStatus);
+export const useRunKind = () => useChatStore((s) => s.runKind);
+export const useComposerAttachments = () => useChatStore((s) => s.composerAttachments);
+export const usePickedElement = () => useChatStore((s) => s.pickedElement);
 export const useRunSteps = () => useChatStore((s) => s.steps);
 export const useStreamingReply = () => useChatStore((s) => s.streamingReply);
 export const useOptimisticUserMessage = () => useChatStore((s) => s.optimisticUserMessage);

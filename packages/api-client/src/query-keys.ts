@@ -24,6 +24,14 @@ export const queryKeys = {
     all: ["blueprints"] as const,
     list: (projectId: string) => ["projects", projectId, "blueprints"] as const,
   },
+  site: {
+    all: ["site"] as const,
+    detail: (projectId: string) => ["projects", projectId, "site"] as const,
+  },
+  files: {
+    all: ["files"] as const,
+    list: (projectId: string) => ["projects", projectId, "files"] as const,
+  },
   chat: {
     all: ["chat"] as const,
     threads: (projectId: string) => ["projects", projectId, "threads"] as const,

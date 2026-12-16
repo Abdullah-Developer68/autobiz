@@ -2,6 +2,8 @@
 import type {
   AgentRunJobBody,
   AgentRunJobResponse,
+  AgentRunKind,
+  PickedElement,
   StartAgentRunResponse,
 } from "@autobiz/types";
 import type { Request, Response } from "express";
@@ -10,8 +12,15 @@ import { dispatchAgentRunJob } from "../../jobs/index";
 import { logger } from "../../lib/logger";
 import { AppError } from "../../middleware/errors";
 import type { PersistedRunEvent } from "../../types/agent";
+import { blueprintRepository } from "../blueprint/repository";
 import { chatRepository } from "../chat/repository";
-import { deriveThreadTitle } from "../chat/service";
+import { filesRepository } from "../files/repository";
+import { formatDocuments } from "../site/prompts";
+import { runSiteGraph } from "../site/graph";
+import { siteRepository } from "../site/repository";
+import { withProjectLock } from "../site/service";
+import { PAGE_PATH } from "../site/template";
+import { DEFAULT_THREAD_TITLE, deriveThreadTitle } from "../chat/service";
 import { telemetryService } from "../telemetry/service";
 import {
   appendAndEmitRunEvent,
@@ -41,6 +50,19 @@ function parseLastEventId(req: Request): number {
   return parsed;
 }
 
+// Picks the run kind (SPEC 7.7): blueprint tab requests and unapproved projects plan the app,
+// approved projects edit their site, or build it first when none exists yet.
+export async function chooseRunKind(
+  projectId: string,
+  target: "auto" | "blueprint" | undefined,
+): Promise<AgentRunKind> {
+  if (target === "blueprint") return "blueprint";
+  const approved = await blueprintRepository.findLatestApprovedByProject(projectId);
+  if (!approved) return "blueprint";
+  const site = await siteRepository.findByProject(projectId);
+  return site?.files[PAGE_PATH] ? "edit" : "build";
+}
+
 export const agentService = {
   async startRun(input: {
     projectId: string;
@@ -48,7 +70,18 @@ export const agentService = {
     userId: string;
     threadId?: string;
     prompt: string;
+    target?: "auto" | "blueprint";
+    forceKind?: AgentRunKind;
+    attachmentIds?: string[];
+    element?: PickedElement;
   }): Promise<StartAgentRunResponse> {
+    const attachmentIds = [...new Set(input.attachmentIds ?? [])];
+    const attachedFiles = await filesRepository.findManyInProject(input.projectId, attachmentIds);
+    if (attachedFiles.length !== attachmentIds.length) {
+      throw new AppError(400, "VALIDATION_ERROR", "An attached file does not belong to this project");
+    }
+    const kind = input.forceKind ?? (await chooseRunKind(input.projectId, input.target));
+
     let threadId = input.threadId;
     if (threadId) {
       const existingThread = await chatRepository.findThreadByIdAndProject(
@@ -57,6 +90,13 @@ export const agentService = {
       );
       if (!existingThread) {
         throw new AppError(404, "NOT_FOUND", "Chat thread not found for this project");
+      }
+      if (existingThread.title === DEFAULT_THREAD_TITLE) {
+        await chatRepository.renameThreadIfTitled(
+          threadId,
+          DEFAULT_THREAD_TITLE,
+          deriveThreadTitle(input.prompt),
+        );
       }
     } else {
       const thread = await chatRepository.createThread({
@@ -70,6 +110,7 @@ export const agentService = {
     const run = await agentRepository.createRun({
       projectId: input.projectId,
       threadId,
+      kind,
     });
 
     await chatRepository.createMessage({
@@ -77,6 +118,12 @@ export const agentService = {
       role: "user",
       content: input.prompt,
       runId: run.id,
+      attachments: attachedFiles.map((file) => ({
+        fileId: file.id,
+        name: file.name,
+        kind: file.kind,
+      })),
+      element: input.element ?? null,
     });
 
     telemetryService.track("prompt_submitted", {
@@ -86,7 +133,9 @@ export const agentService = {
         projectId: input.projectId,
         threadId,
         runId: run.id,
+        runKind: kind,
         promptLength: input.prompt.length,
+        attachmentCount: attachmentIds.length,
       },
     });
 
@@ -97,6 +146,9 @@ export const agentService = {
       workspaceId: input.workspaceId,
       userId: input.userId,
       prompt: input.prompt,
+      kind,
+      attachmentIds,
+      element: input.element ?? null,
     };
 
     try {
@@ -116,6 +168,7 @@ export const agentService = {
     return {
       runId: run.id,
       threadId,
+      kind,
     };
   },
 
@@ -134,22 +187,53 @@ export const agentService = {
       return { ok: true, runId: job.runId };
     }
 
+    const kind = job.kind ?? "blueprint";
     try {
-      const result = await runAgentGraph({
-        runId: job.runId,
-        projectId: job.projectId,
-        threadId: job.threadId,
-        workspaceId: job.workspaceId,
-        userId: job.userId,
-        prompt: job.prompt,
-      });
+      let blueprintId: string | null = null;
+      let messageId: string | null = null;
+
+      if (kind === "blueprint") {
+        // Attached document text joins the request (cut short, SPEC 4 cost rule)
+        const files = await filesRepository.findManyInProject(job.projectId, job.attachmentIds ?? []);
+        const fileContext = formatDocuments(
+          files.map((file) => ({ name: file.name, kind: file.kind, text: file.text })),
+        );
+        const result = await runAgentGraph({
+          runId: job.runId,
+          projectId: job.projectId,
+          threadId: job.threadId,
+          workspaceId: job.workspaceId,
+          userId: job.userId,
+          prompt: job.prompt,
+          fileContext,
+        });
+        blueprintId = result.blueprintId;
+        messageId = result.replyMessageId;
+      } else {
+        // One sandbox per project: build and edit runs of a project never overlap
+        const result = await withProjectLock(job.projectId, () =>
+          runSiteGraph({
+            runId: job.runId,
+            projectId: job.projectId,
+            threadId: job.threadId,
+            workspaceId: job.workspaceId,
+            userId: job.userId,
+            prompt: job.prompt,
+            kind,
+            attachmentIds: job.attachmentIds ?? [],
+            element: job.element ?? null,
+          }),
+        );
+        messageId = result.replyMessageId;
+      }
 
       await agentRepository.markRunSucceeded(job.runId);
       await appendAndEmitRunEvent(job.runId, "done", {
         runId: job.runId,
         status: "succeeded",
-        blueprintId: result.blueprintId,
-        messageId: result.replyMessageId,
+        blueprintId,
+        messageId,
+        kind,
       });
 
       return { ok: true, runId: job.runId };

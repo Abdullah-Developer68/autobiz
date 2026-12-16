@@ -1,11 +1,19 @@
-// Chat composer (ui_newchat / ui_typing / ui_chatonly): auto-growing prompt, "+" attach, Build mode menu,
-// mic and the round send button (gray when empty, green when there is text). The textarea keeps the
-// "Message" label and the button the "Send" name used by the e2e tests.
+// Chat composer (ui_newchat / ui_typing / ui_chatonly): auto-growing prompt, "+" attach (uploads at
+// once, chips above the text), picked preview element chip, Build mode menu, mic and the round send
+// button. The textarea keeps the "Message" label and the button the "Send" name used by the e2e tests.
 "use client";
 
-import { PROMPT_MAX_LENGTH } from "@autobiz/schemas";
+import { useUploadProjectFiles } from "@autobiz/api-client";
+import { FILE_MAX_BYTES, FILES_PER_UPLOAD, PROMPT_MAX_LENGTH, UPLOAD_ACCEPT } from "@autobiz/schemas";
 import { ArrowUp, ChevronDown, Loader2, Mic, Plus } from "lucide-react";
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { AttachmentChip, ElementChip } from "@/components/ui/attachment-chip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +23,12 @@ import {
 import { useAgentRunner } from "@/lib/use-agent-runner";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { cn } from "@/lib/utils";
-import { useChatActions, useComposerValue } from "@/stores/chat";
+import {
+  useChatActions,
+  useComposerAttachments,
+  useComposerValue,
+  usePickedElement,
+} from "@/stores/chat";
 import { useActiveProjectId, useProjectActions } from "@/stores/project";
 import { useToastActions } from "@/stores/toast";
 
@@ -33,7 +46,18 @@ export function ChatComposer({
 }) {
   const value = useComposerValue();
   const projectId = useActiveProjectId();
-  const { composerInputChanged } = useChatActions();
+  const attachments = useComposerAttachments();
+  const pickedElement = usePickedElement();
+  const {
+    composerInputChanged,
+    attachmentsUploadStarted,
+    attachmentUploaded,
+    attachmentUploadFailed,
+    attachmentRemoved,
+    elementCleared,
+  } = useChatActions();
+  const uploadMutation = useUploadProjectFiles(projectId ?? "");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { newProjectDialogOpenedWithPrompt } = useProjectActions();
   const { toastPushed } = useToastActions();
   const { canEdit } = useActiveWorkspace();
@@ -79,6 +103,54 @@ export function ChatComposer({
 
   const notYet = (title: string) => toastPushed({ title, variant: "default" });
 
+  // Files upload right away so their text is parsed before the prompt is sent
+  const handleFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!projectId || picked.length === 0) return;
+
+    const room = FILES_PER_UPLOAD - attachments.length;
+    if (room <= 0) {
+      toastPushed({ title: `Attach up to ${FILES_PER_UPLOAD} files per message`, variant: "error" });
+      return;
+    }
+    const tooBig = picked.filter((file) => file.size > FILE_MAX_BYTES);
+    if (tooBig.length > 0) {
+      toastPushed({
+        title: "File too large",
+        description: `${tooBig.map((f) => f.name).join(", ")} is over 10 MB`,
+        variant: "error",
+      });
+    }
+    const files = picked.filter((file) => file.size <= FILE_MAX_BYTES).slice(0, room);
+    if (files.length === 0) return;
+
+    const items = files.map((file) => ({
+      localId: `${file.name}-${file.size}-${Math.random().toString(36).slice(2, 8)}`,
+      name: file.name,
+      kind: file.type.startsWith("image/") ? ("image" as const) : ("document" as const),
+    }));
+    attachmentsUploadStarted(items);
+
+    try {
+      const result = await uploadMutation.mutateAsync(files);
+      items.forEach((item, index) => {
+        const saved = result.files[index];
+        if (saved) attachmentUploaded(item.localId, saved);
+        else attachmentUploadFailed(item.localId);
+      });
+    } catch (err) {
+      items.forEach((item) => attachmentUploadFailed(item.localId));
+      toastPushed({
+        title: "Upload failed",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    }
+  };
+
+  const hasExtras = attachments.length > 0 || Boolean(pickedElement);
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -92,6 +164,23 @@ export function ChatComposer({
           : "border-ab-ring focus-within:border-[#474747]",
       )}
     >
+      {hasExtras && (
+        <div className="-mt-1 flex flex-wrap gap-1.5">
+          {pickedElement && (
+            <ElementChip tag={pickedElement.tag} text={pickedElement.text} onRemove={elementCleared} />
+          )}
+          {attachments.map((item) => (
+            <AttachmentChip
+              key={item.localId}
+              name={item.name}
+              kind={item.kind}
+              uploading={item.status === "uploading"}
+              onRemove={() => attachmentRemoved(item.localId)}
+            />
+          ))}
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         value={value}
@@ -111,14 +200,30 @@ export function ChatComposer({
       />
 
       <div className="flex w-full items-center gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={UPLOAD_ACCEPT}
+          onChange={(e) => void handleFiles(e)}
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+        />
         <button
           type="button"
           aria-label="Attach a file"
+          disabled={!canEdit || isRunning}
+          title={projectId ? "Attach PDF, DOCX, TXT, MD, CSV, JSON or images (10 MB)" : undefined}
           onClick={(e) => {
             e.stopPropagation();
-            notYet("File attachments are not available yet");
+            if (!projectId) {
+              notYet("Create the project first, then attach files");
+              return;
+            }
+            fileInputRef.current?.click();
           }}
-          className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-ring text-ab-ink transition-colors hover:bg-ab-soft"
+          className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-ring text-ab-ink transition-colors hover:bg-ab-soft disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus className="size-4" aria-hidden="true" />
         </button>
@@ -137,7 +242,7 @@ export function ChatComposer({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-[248px]">
-            <DropdownMenuItem checked description="Generate or revise the blueprint">
+            <DropdownMenuItem checked description="Plan the app, then build and edit the live site">
               Build
             </DropdownMenuItem>
             <DropdownMenuItem disabled description="Ask questions without changing anything">

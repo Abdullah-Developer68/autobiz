@@ -2,14 +2,17 @@
 // (avatar header, tool lines, reply text, progress / fix cards, follow-up chips).
 "use client";
 
-import { FileSpreadsheet } from "lucide-react";
-import { Chip, TagChip } from "@/components/ui/chip";
+import { fileContentUrl } from "@autobiz/api-client";
+import type { MessageAttachment, PickedElement } from "@autobiz/types";
+import { AttachmentChip, ElementChip } from "@/components/ui/attachment-chip";
+import { Chip } from "@/components/ui/chip";
 import { MascotAvatar } from "@/components/ui/avatar";
 import { useSampleMessageExtras } from "@/lib/sample/builder";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import {
   useChatActions,
   useLastRunId,
+  useOptimisticUserMessage,
   useRunStatus,
   useStreamingReply,
 } from "@/stores/chat";
@@ -27,21 +30,39 @@ const DEFAULT_FOLLOW_UPS: ReadonlyArray<SuggestionChip> = [
   { label: "Send order alerts", icon: "bell", prompt: "Send customers an SMS when their order is ready" },
 ];
 
-function UserBubble({ content, attachments }: { content: string; attachments?: ReadonlyArray<string> }) {
+function UserBubble({
+  content,
+  attachments,
+  element,
+}: {
+  content: string;
+  attachments: ReadonlyArray<Pick<MessageAttachment, "name" | "kind"> & { fileId?: string }>;
+  element: PickedElement | null;
+}) {
   return (
     <div className="flex w-full flex-col items-end gap-1.5">
+      {element && <ElementChip tag={element.tag} text={element.text} />}
       <div className="max-w-[300px] whitespace-pre-wrap break-words rounded-[20px] border border-ab-line bg-ab-soft px-4 py-3 text-[14px] leading-[21px] text-ab-ink">
         {content}
       </div>
-      {attachments?.map((name) => (
-        <TagChip
-          key={name}
-          icon={<FileSpreadsheet className="text-ab-success" aria-hidden="true" />}
-          className="px-2 py-1"
-        >
-          {name}
-        </TagChip>
-      ))}
+      {attachments.length > 0 && (
+        <div className="flex max-w-[320px] flex-wrap justify-end gap-1.5">
+          {attachments.map((file) =>
+            file.kind === "image" && file.fileId ? (
+              // eslint-disable-next-line @next/next/no-img-element -- cookie-authenticated API image
+              <img
+                key={file.fileId}
+                src={fileContentUrl(file.fileId)}
+                alt={file.name}
+                title={file.name}
+                className="h-16 w-16 rounded-[10px] border border-ab-line object-cover"
+              />
+            ) : (
+              <AttachmentChip key={file.fileId ?? file.name} name={file.name} kind={file.kind} />
+            ),
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -50,12 +71,26 @@ export function UserMessage({ messageId }: { messageId: string }) {
   const message = useChatMessage(messageId);
   const extras = useSampleMessageExtras(messageId);
   if (!message) return null;
-  return <UserBubble content={message.content} attachments={extras?.attachments} />;
+  const sampleFiles = (extras?.attachments ?? []).map((name) => ({ name, kind: "document" as const }));
+  return (
+    <UserBubble
+      content={message.content}
+      attachments={message.attachments.length > 0 ? message.attachments : sampleFiles}
+      element={message.element}
+    />
+  );
 }
 
 // Optimistic bubble while the run request is in flight
 export function PendingUserMessage({ content }: { content: string }) {
-  return <UserBubble content={content} />;
+  const optimistic = useOptimisticUserMessage();
+  return (
+    <UserBubble
+      content={content}
+      attachments={optimistic?.attachments ?? []}
+      element={optimistic?.element ?? null}
+    />
+  );
 }
 
 function FollowUpChips({ chips }: { chips: ReadonlyArray<SuggestionChip> }) {

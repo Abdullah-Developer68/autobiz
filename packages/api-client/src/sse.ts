@@ -3,8 +3,10 @@ import { AgentRunEventSchema } from "@autobiz/schemas";
 import type {
   AgentRunEvent,
   BlueprintEventPayload,
+  CodeEventPayload,
   DoneEventPayload,
   ErrorEventPayload,
+  SiteEventPayload,
   StepEventPayload,
   TokenEventPayload,
 } from "@autobiz/types";
@@ -15,6 +17,8 @@ export type RunEventHandlers = {
   onStep?: (payload: StepEventPayload, eventId?: string) => void;
   onToken?: (payload: TokenEventPayload, eventId?: string) => void;
   onBlueprint?: (payload: BlueprintEventPayload, eventId?: string) => void;
+  onCode?: (payload: CodeEventPayload, eventId?: string) => void;
+  onSite?: (payload: SiteEventPayload, eventId?: string) => void;
   onError?: (payload: ErrorEventPayload, eventId?: string) => void;
   onDone?: (payload: DoneEventPayload, eventId?: string) => void;
   onConnectionError?: (event: Event) => void;
@@ -33,7 +37,7 @@ export type RunSubscription = {
   getLastEventId: () => string | null;
 };
 
-const SSE_EVENT_TYPES = ["step", "token", "blueprint", "error", "done"] as const;
+const SSE_EVENT_TYPES = ["step", "token", "blueprint", "code", "site", "error", "done"] as const;
 
 export function subscribeToRun(
   runId: string,
@@ -106,6 +110,12 @@ export function subscribeToRun(
         break;
       case "blueprint":
         handlers.onBlueprint?.(event.payload, id);
+        break;
+      case "code":
+        handlers.onCode?.(event.payload, id);
+        break;
+      case "site":
+        handlers.onSite?.(event.payload, id);
         break;
       case "error":
         handlers.onError?.(event.payload, id);

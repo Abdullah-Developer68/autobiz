@@ -12,6 +12,7 @@ export {
   OPENROUTER_BASE_URL,
   createChatModel,
   createEmbeddingModel,
+  createSiteCodeModel,
   createStreamingReplyModel,
   createStructuredBlueprintModel,
   extractJsonFromText,
