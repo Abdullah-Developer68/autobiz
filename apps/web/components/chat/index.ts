@@ -1,3 +1,4 @@
 export { ChatComposer } from "./chat-composer";
 export { ChatPanel } from "./chat-panel";
-export { StepTimeline } from "./step-timeline";
+export { FixCard } from "./fix-card";
+export { ProgressCard } from "./progress-card";

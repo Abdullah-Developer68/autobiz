@@ -751,7 +751,7 @@ export const handlers = [
 
         send(seq++, "step", { step: "reply", status: "started", message: "Streaming summary" });
 
-        const replyText = `I created Blueprint v${nextVersion} for ${content.appName} with ${content.pages.length} pages, ${content.dataModel.length} Convex tables, and ${content.roles.length} Clerk roles. Inspect the blueprint on the right and click Approve blueprint when it looks right.`;
+        const replyText = `I created Blueprint v${nextVersion} for ${content.appName} with ${content.pages.length} pages, ${content.dataModel.length} Convex tables, and ${content.roles.length} Clerk roles. Have a look on the right. Nothing gets built until you approve it.`;
         const words = replyText.split(" ");
         const messageId = makeUuid();
 

@@ -7,6 +7,7 @@ import { useCallback } from "react";
 import { subscribeToRun } from "@/lib/sse";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { useBlueprintActions } from "@/stores/blueprint";
+import { useBuilderActions } from "@/stores/builder";
 import { useActiveThreadId, useChatActions, useRunStatus } from "@/stores/chat";
 import { useLayoutActions } from "@/stores/layout";
 import { useActiveProjectId } from "@/stores/project";
@@ -33,6 +34,7 @@ export function useAgentRunner() {
     useChatActions();
   const { blueprintReceivedFromStream, liveBlueprintCleared } = useBlueprintActions();
   const { builderPanelModeChanged } = useLayoutActions();
+  const { previewTabSelected } = useBuilderActions();
   const { toastPushed } = useToastActions();
 
   const startRunMutation = useStartAgentRun(projectId ?? "");
@@ -65,7 +67,9 @@ export function useAgentRunner() {
           },
           onBlueprint: (payload) => {
             blueprintReceivedFromStream(projectId, payload, prompt);
+            // A new blueprint version opens the preview panel on the Blueprint tab for review
             builderPanelModeChanged("split");
+            previewTabSelected("blueprint");
             void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
             void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
           },
@@ -125,6 +129,7 @@ export function useAgentRunner() {
       tokenEventReceived,
       blueprintReceivedFromStream,
       builderPanelModeChanged,
+      previewTabSelected,
       queryClient,
       runFailed,
       runSucceeded,
