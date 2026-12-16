@@ -21,6 +21,9 @@ Out of scope for 30%: Daytona sandboxes (Module 3), self-healing (4), live canva
 BYOA deployment (7), video (9), social (10), Expo mobile app (11 — only an empty `apps/mobile`
 placeholder), deployment-gate Playwright suite (12). Email OTP / social login / Resend are
 described in the report but not built yet; only email + password is built.
+The **user interface of every module** is built anyway (complete screens with sample data, see
+Section 12), so the whole product can be navigated; only the 30% modules above have working
+back ends.
 
 ---
 
@@ -264,10 +267,54 @@ Every app ships a `.env.example` with names only. Real `.env` files are git-igno
 
 ---
 
-## 12. UI
+## 12. UI (whole platform, built from the Pencil designs)
 
-Screens follow the Pencil designs (canvas `../designs/autobiz-builder.pen`, exported PNGs in
-`../designs/exports/`): `ui_login.png`, `ui_signup.png`, `ui_recovery.png`, `ui_dashboard.png`,
-`ui_sidebar.png`, `ui_collapsed.png`, `ui_expanded.png`, `ui_newchat.png`, `ui_typing.png`,
-`ui_chatonly.png`, `ui_blueprint.png`, `ui_builder.png`, `ui_settings.png`, `ui_setup.png`.
-Dark mode is the default theme.
+The web app implements **every screen of the Pencil canvas** (`../designs/autobiz-builder.pen`,
+exports in `../designs/exports/ui_*.png`, exact HTML for 13 screens in
+`../designs/handoff/html/`). Export PNGs are 2160x1440 = **1.5x** of the 1440x960 design frame, so
+every pixel measurement taken from a PNG is divided by 1.5. Dark theme (`lovable` tokens) is the
+default; the primary action colour is the green `ab-accent` (#89C491) with dark text.
+
+**Data sources.** Screens of the 30% modules use the real API (Section 8). Screens of later
+modules are complete, clickable UI driven by typed **sample data** in `apps/web/lib/sample/`
+(the "Crumb & Co." bakery story from the designs). Their write actions (deploy, publish, post,
+generate video, connect a social account, OAuth sign-in, password reset e-mail) show a toast
+naming the module that will deliver them, and never fake a success.
+
+### 12.1 Shell and navigation
+| Element | Design | Behaviour |
+|---|---|---|
+| Expanded sidebar (248 px) | `ui_collapsed`, `ui_expanded`, `ui_dashboard` | Mode switcher (Build / Video / Marketing) + collapse `«`, project picker ("Select a project"), workspace name, "All threads" with count, thread list with relative times, user card (avatar, name, e-mail, plan badge, workspace switcher menu). Real data: workspaces, projects, threads. |
+| Compact sidebar (mode rail) | `ui_builder`, `ui_fchover`, `ui_chatonly`, `ui_newchat` | When the sidebar is collapsed it becomes a floating pill: a single round mode button that expands vertically on hover (`ui_fchover`), or a horizontal pill (3 mode icons + `»`) inside the top bar of full-width pages (`ui_chatonly`). `»` re-opens the sidebar. State persisted in the layout store. |
+| Sidebar overlay | `ui_sidebar` | Opening the sidebar from the compact rail while the preview panel is open slides it over the page with a dimmed backdrop. |
+| Project picker | `ui_picker` | Search, project list with industry icon + type, check on current, "Create new project". Real data. |
+| Thread outline | `ui_navtop` | Tick marks on the left edge of the chat, one per exchange; hover shows a tooltip with the prompt and the reply start; click scrolls to it. |
+
+### 12.2 Routes
+| Route | Screens (design) | Data |
+|---|---|---|
+| `/sign-in` | `ui_login` | real (Better Auth); Google/GitHub buttons → toast (OAuth later) |
+| `/sign-up` | `ui_signup` | real; password strength meter; terms consent |
+| `/forgot-password` | `ui_recovery` (3 steps: e-mail, 6-digit code, new password) | UI only; e-mail delivery arrives with Resend later |
+| `/w/[slug]` | `ui_dashboard` (Home) | projects, AI-build count, recent activity (audit log) real; live apps, scheduled posts, reels, "Coming up this week" sample |
+| `/w/[slug]/p/[projectId]` | builder: `ui_newchat`, `ui_typing`, `ui_setup` (new project dialog), `ui_chatonly`, `ui_navtop`, `ui_collapsed`, `ui_expanded`, `ui_builder`, `ui_blueprint`, `ui_mobilepreview`, `ui_sandbox`, `ui_deploy`, `ui_share` | chat, runs (SSE), blueprints real; preview tab, device frames, sandbox states and deploy sheet sample |
+| `/w/[slug]/p/[projectId]/analytics` | `ui_analytics`, `ui_presentation` (full-screen mode) | sample |
+| `/w/[slug]/studio` | `ui_storyboard`, `ui_video`, `ui_videoclip` | sample |
+| `/w/[slug]/marketing` | `ui_mkthub` | sample |
+| `/w/[slug]/marketing/post` | `ui_post`, `ui_oauth` (connect dialog) | sample |
+| `/w/[slug]/marketing/calendar` | `ui_calendar`, `ui_schedule` (schedule agent dialog) | sample |
+| `/w/[slug]/settings` | `ui_settings` (sections: Profile, Workspace, Members & roles, Connected services, API keys, Notifications, Billing & usage, Security) | members & roles, API-key vault, audit log (+ JSON export) real; connected services, social accounts, notifications, usage sample |
+
+The Expo mobile screens (`ui_mm1`–`ui_mm5`) belong to Module 11 and are not part of the web app.
+
+### 12.3 Builder layout states
+- **Chat only** (preview panel closed): full-width chat, max content width 776 px, top bar with
+  mode rail pill, thread title switcher, history, new chat, preview-panel toggle.
+- **Chat + preview**: chat column 400 px, preview panel fills the rest. Panel tabs: Preview
+  (globe), Code (`</>`), Blueprint. Toolbar: back, reload, select element, comment, device menu
+  (desktop / mobile), share, publish (rocket, opens the deploy sheet; tooltip "Publish").
+- **Blueprint tab** (real): title + status pill ("Ready for review" / "Approved"), version
+  switcher, compare, Pages & routes, Data tables, Roles & access, "Changed since vN", change
+  request input, Regenerate, Approve and build.
+- Agent run progress renders as the "Building your app n/N" card (one row per run step with
+  done time / spinner / queued); suggestion chips under the last reply.
