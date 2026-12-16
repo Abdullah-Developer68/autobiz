@@ -213,7 +213,7 @@ export function BlueprintPanel() {
   return (
     <section
       aria-label="Blueprint"
-      className="flex h-full min-h-0 flex-1 flex-col justify-between bg-[#141414] p-6"
+      className="flex h-full min-h-0 flex-1 flex-col justify-between bg-[#141414] p-4 @min-[840px]:p-6"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto pr-0.5">
         {/* Header row */}
@@ -281,9 +281,9 @@ export function BlueprintPanel() {
         </div>
 
         {/* 3-column overview cards matching ui_blueprint.png */}
-        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-3 @min-[680px]:grid-cols-3">
           {/* Column 1: Pages & routes */}
-          <div className="flex flex-col gap-3 rounded-[16px] border border-ab-line bg-ab-bg p-4">
+          <div className="flex flex-col gap-3 rounded-[16px] border border-ab-line bg-ab-bg p-3.5 @min-[840px]:p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-ab-ink">
                 <Route className="size-4 text-ab-muted" aria-hidden="true" />
@@ -299,7 +299,7 @@ export function BlueprintPanel() {
                 return (
                   <div
                     key={page.route}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
+                    className="flex items-center justify-between gap-1.5 py-2.5 first:pt-1 last:pb-1"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-mono text-[13px] font-semibold text-ab-ink">
@@ -307,14 +307,14 @@ export function BlueprintPanel() {
                       </p>
                       <p className="mt-0.5 truncate text-[12px] text-ab-gray">{page.name}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1">
                       {isNew && (
-                        <span className="inline-flex h-[20px] items-center rounded-full border border-[#38573F] bg-[#1E2D22] px-2 text-[11px] font-medium text-ab-accent">
+                        <span className="inline-flex h-[20px] items-center rounded-full border border-[#38573F] bg-[#1E2D22] px-1.5 text-[10.5px] font-medium text-ab-accent">
                           v{activeBlueprint.version}
                         </span>
                       )}
                       {roleLabel && (
-                        <span className="inline-flex h-[22px] items-center gap-1 rounded-full border border-ab-line bg-ab-surface px-2 text-[11px] text-ab-muted">
+                        <span className="inline-flex h-[21px] items-center gap-1 rounded-full border border-ab-line bg-ab-surface px-1.5 text-[10.5px] text-ab-muted">
                           <Lock className="size-2.5 text-ab-gray" aria-hidden="true" />
                           <span>{roleLabel}</span>
                         </span>
@@ -327,7 +327,7 @@ export function BlueprintPanel() {
           </div>
 
           {/* Column 2: Data tables */}
-          <div className="flex flex-col gap-3 rounded-[16px] border border-ab-line bg-ab-bg p-4">
+          <div className="flex flex-col gap-3 rounded-[16px] border border-ab-line bg-ab-bg p-3.5 @min-[840px]:p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-ab-ink">
                 <Database className="size-4 text-ab-muted" aria-hidden="true" />
@@ -352,7 +352,7 @@ export function BlueprintPanel() {
           </div>
 
           {/* Column 3: Roles & access + Changed since v(N-1) */}
-          <div className="flex flex-col gap-3 rounded-[16px] border border-ab-line bg-ab-bg p-4">
+          <div className="flex flex-col gap-3 rounded-[16px] border border-ab-line bg-ab-bg p-3.5 @min-[840px]:p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-ab-ink">
                 <Shield className="size-4 text-ab-muted" aria-hidden="true" />
@@ -394,7 +394,7 @@ export function BlueprintPanel() {
       {/* Bottom change-request & approve bar */}
       <div className="mt-4 flex shrink-0 flex-col gap-2 pt-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <form onSubmit={handleRevisionSubmit} className="relative flex min-w-[240px] flex-1">
+          <form onSubmit={handleRevisionSubmit} className="relative flex min-w-[180px] flex-1">
             <input
               type="text"
               value={revisionInput}

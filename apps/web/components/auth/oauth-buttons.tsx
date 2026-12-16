@@ -13,7 +13,7 @@ export function OAuthButtons({ dividerLabel }: OAuthButtonsProps) {
 
   return (
     <>
-      <div className="flex w-full gap-[10px]">
+      <div className="grid w-full grid-cols-1 gap-[10px] sm:grid-cols-2">
         <button
           type="button"
           onClick={() => moduleToast("email", "Google OAuth sign-in arrives in a later module.")}

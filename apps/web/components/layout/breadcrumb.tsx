@@ -22,7 +22,7 @@ export function Breadcrumb({
         return (
           <Fragment key={`${item.label}-${index}`}>
             {index > 0 && (
-              <span className="text-ab-gray" aria-hidden="true">
+              <span className="hidden text-ab-gray sm:inline" aria-hidden="true">
                 /
               </span>
             )}
@@ -33,12 +33,12 @@ export function Breadcrumb({
             ) : item.href ? (
               <Link
                 href={item.href}
-                className="truncate text-ab-muted transition-colors hover:text-ab-ink"
+                className="hidden truncate text-ab-muted transition-colors hover:text-ab-ink sm:inline"
               >
                 {item.label}
               </Link>
             ) : (
-              <span className="truncate text-ab-muted">{item.label}</span>
+              <span className="hidden truncate text-ab-muted sm:inline">{item.label}</span>
             )}
           </Fragment>
         );

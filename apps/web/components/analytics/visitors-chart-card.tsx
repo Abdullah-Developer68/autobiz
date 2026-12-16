@@ -38,7 +38,7 @@ export function VisitorsChartCard() {
           </div>
         )}
 
-        <div className="flex flex-1 items-end gap-[11px] pt-2">
+        <div className="flex flex-1 items-end gap-1.5 pt-2 sm:gap-[11px]">
           {points.map((point) => {
             const visitorPct = Math.max(4, (point.visitors / maxVal) * 100);
             const signupPct = Math.max(3, (point.signups / maxVal) * 100);
@@ -69,7 +69,7 @@ export function VisitorsChartCard() {
           })}
         </div>
 
-        <div className="mt-2.5 flex items-center gap-[11px] text-[10px] text-ab-gray">
+        <div className="mt-2.5 flex items-center gap-1.5 text-[10px] text-ab-gray sm:gap-[11px]">
           {points.map((point, index) => {
             const isFirst = index === 0;
             const isLast = index === points.length - 1;

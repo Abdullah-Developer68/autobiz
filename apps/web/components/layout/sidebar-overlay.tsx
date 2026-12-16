@@ -1,4 +1,4 @@
-// Sidebar sliding over the page with a dimmed backdrop (ui_sidebar). Click outside or Esc closes it.
+// Mobile/tablet slide-over sidebar drawer (< lg). Click outside or press Esc to close.
 "use client";
 
 import { useEffect } from "react";
@@ -21,7 +21,7 @@ export function SidebarOverlay() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-40">
+    <div className="fixed inset-0 z-40 lg:hidden">
       <div
         aria-hidden="true"
         onClick={sidebarOverlayClosed}

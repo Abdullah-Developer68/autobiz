@@ -45,12 +45,16 @@ function DeviceBar() {
   ];
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-center gap-2.5">
-      <div className="flex h-8 items-center gap-2 rounded-full border border-ab-line bg-ab-surface px-3">
-        <Smartphone className="size-[15px] text-ab-ink" aria-hidden="true" />
-        <span className="text-[13px] font-semibold text-ab-ink">{model.label}</span>
-        <span className="text-[13px] text-ab-gray">{model.size} · 100%</span>
-        <span className="flex items-center gap-1.5 pl-1 text-[12px] font-medium text-ab-success">
+    <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-1.5 @min-[820px]:gap-2.5">
+      <div className="flex h-8 items-center gap-1.5 rounded-full border border-ab-line bg-ab-surface px-2.5 @min-[820px]:gap-2 @min-[820px]:px-3">
+        <Smartphone className="size-[14px] text-ab-ink" aria-hidden="true" />
+        <span className="whitespace-nowrap text-[12px] font-semibold text-ab-ink @min-[820px]:text-[13px]">
+          {model.label}
+        </span>
+        <span className="whitespace-nowrap text-[11.5px] text-ab-gray @min-[820px]:text-[13px]">
+          {model.size} · 100%
+        </span>
+        <span className="flex items-center gap-1 pl-0.5 text-[11.5px] font-medium text-ab-success @min-[820px]:text-[12px]">
           <span className="size-1.5 rounded-full bg-ab-success" />
           Online
         </span>
@@ -70,7 +74,7 @@ function DeviceBar() {
               aria-checked={selected}
               onClick={() => deviceModelSelected(m.id)}
               className={cn(
-                "flex h-full items-center rounded-full border px-3 text-[13px] font-medium transition-colors",
+                "flex h-full items-center whitespace-nowrap rounded-full border px-2 text-[12px] font-medium transition-colors @min-[820px]:px-3 @min-[820px]:text-[13px]",
                 selected
                   ? "border-ab-ring bg-ab-soft text-ab-ink"
                   : "border-transparent text-ab-muted hover:text-ab-ink",
@@ -90,7 +94,7 @@ function DeviceBar() {
               onClick={onClick}
               className="flex size-7 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
             >
-              <Icon className="size-[15px]" aria-hidden="true" />
+              <Icon className="size-[14px]" aria-hidden="true" />
             </button>
           </Tooltip>
         ))}
@@ -102,7 +106,7 @@ function DeviceBar() {
 function PhoneFrame() {
   const m = MOBILE_STOREFRONT;
   return (
-    <div className="relative flex h-[808px] w-[398px] shrink-0 flex-col overflow-hidden rounded-[60px] border-8 border-ab-ring bg-ab-stage">
+    <div className="relative flex h-[808px] w-full max-w-[398px] shrink-0 flex-col overflow-hidden rounded-[48px] border-8 border-ab-ring bg-ab-stage sm:rounded-[60px]">
       <div className="relative flex h-[46px] shrink-0 items-center justify-between px-[22px] pt-1.5">
         <span className="text-[13px] font-semibold text-ab-ink">9:41</span>
         <span className="absolute left-1/2 top-2 h-[26px] w-24 -translate-x-1/2 rounded-full bg-black" />

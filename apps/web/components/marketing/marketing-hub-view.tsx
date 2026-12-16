@@ -75,27 +75,30 @@ function HubStatusBadge({ status }: { status: MarketingProjectStatus }) {
 
 function HubKpiRow() {
   return (
-    <section aria-label="Marketing overview metrics" className="grid grid-cols-4 gap-3">
+    <section
+      aria-label="Marketing overview metrics"
+      className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4"
+    >
       {MARKETING_KPIS.map((kpi) => (
         <div
           key={kpi.id}
-          className="flex h-[92px] flex-col justify-between rounded-[14px] border border-ab-line bg-ab-bg px-4 py-3"
+          className="flex h-[90px] flex-col justify-between rounded-[14px] border border-ab-line bg-ab-bg px-3.5 py-2.5"
         >
-          <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-ab-gray">
+          <span className="truncate text-[10px] font-medium uppercase tracking-[0.04em] text-ab-gray">
             {kpi.label}
           </span>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[22px] font-semibold leading-none tracking-[-0.02em] text-ab-ink">
               {kpi.value}
             </span>
-            <span className="inline-flex h-[22px] items-center rounded-full border border-ab-line bg-ab-surface px-2 text-[10.5px] font-medium text-ab-muted">
+            <span className="inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-full border border-ab-line bg-ab-surface px-2 text-[10.5px] font-medium text-ab-muted">
               {kpi.pill}
             </span>
           </div>
           {kpi.brands ? (
             <BrandIconRow brands={kpi.brands} size={14} className="gap-1.5" />
           ) : (
-            <span className="truncate text-[11.5px] text-ab-gray">{kpi.subtitle}</span>
+            <span className="truncate text-[11px] text-ab-gray">{kpi.subtitle}</span>
           )}
         </div>
       ))}
@@ -130,11 +133,11 @@ function HubProjectsTable() {
 
   return (
     <section className="flex flex-col overflow-hidden rounded-[14px] border border-ab-line bg-ab-bg">
-      <div className="flex items-center gap-3 border-b border-ab-line px-4 py-2.5">
-        <h2 className="shrink-0 text-[13.5px] font-semibold text-ab-ink">
+      <div className="flex flex-wrap items-center gap-2 border-b border-ab-line px-3.5 py-2.5">
+        <h2 className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-ab-ink">
           All Projects · Marketing &amp; Social Data
         </h2>
-        <div className="flex items-center gap-1" role="tablist" aria-label="Filter projects">
+        <div className="flex items-center gap-0.5" role="tablist" aria-label="Filter projects">
           {TABLE_TABS.map((tab) => {
             const active = tab.value === tableTab;
             return (
@@ -145,7 +148,7 @@ function HubProjectsTable() {
                 aria-selected={active}
                 onClick={() => hubTableTabSelected(tab.value)}
                 className={cn(
-                  "inline-flex h-[26px] items-center rounded-full px-2.5 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+                  "inline-flex h-[26px] shrink-0 items-center whitespace-nowrap rounded-full px-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
                   active
                     ? "border border-ab-border-strong bg-ab-soft text-ab-ink"
                     : "border border-transparent text-ab-muted hover:text-ab-ink",
@@ -156,7 +159,7 @@ function HubProjectsTable() {
             );
           })}
         </div>
-        <div className="ml-auto flex h-[30px] w-[206px] items-center gap-2 rounded-[8px] border border-ab-line bg-ab-stage px-2.5 text-ab-gray focus-within:border-ab-chip-selected">
+        <div className="ml-auto flex h-[30px] w-full items-center gap-2 rounded-[8px] border border-ab-line bg-ab-stage px-2.5 text-ab-gray focus-within:border-ab-chip-selected sm:w-[152px] 2xl:w-[200px]">
           <Search className="size-3.5 shrink-0" aria-hidden="true" />
           <input
             type="search"
@@ -169,75 +172,84 @@ function HubProjectsTable() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(190px,1.4fr)_minmax(128px,0.95fr)_minmax(92px,0.7fr)_minmax(112px,0.85fr)_minmax(112px,0.85fr)_190px] items-center border-b border-ab-line px-4 py-2 text-[10px] font-medium uppercase tracking-[0.04em] text-ab-gray">
-        <span>PROJECT</span>
-        <span>SOCIAL ACCOUNTS</span>
-        <span>CREATED ADS</span>
-        <span>30D REACH / CTR</span>
-        <span>STATUS</span>
-        <span className="text-right">ACTIONS</span>
-      </div>
-
-      <div className="divide-y divide-ab-line/80">
-        {filteredRows.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[12.5px] text-ab-muted">
-            No projects match the current filter.
+      <div className="overflow-x-auto">
+        <div className="min-w-[740px]">
+          <div className="grid grid-cols-[minmax(160px,1.35fr)_minmax(100px,0.85fr)_minmax(76px,0.65fr)_minmax(96px,0.8fr)_minmax(104px,0.85fr)_168px] items-center border-b border-ab-line px-3.5 py-2 text-[10px] font-medium uppercase tracking-[0.04em] text-ab-gray">
+            <span>PROJECT</span>
+            <span>SOCIAL ACCOUNTS</span>
+            <span>CREATED ADS</span>
+            <span>30D REACH / CTR</span>
+            <span>STATUS</span>
+            <span className="text-right">ACTIONS</span>
           </div>
-        ) : (
-          filteredRows.map((row) => (
-            <div
-              key={row.id}
-              className="grid h-[49px] grid-cols-[minmax(190px,1.4fr)_minmax(128px,0.95fr)_minmax(92px,0.7fr)_minmax(112px,0.85fr)_minmax(112px,0.85fr)_190px] items-center px-4 transition-colors hover:bg-ab-surface/40"
-            >
-              <div className="flex min-w-0 items-center gap-2.5 pr-2">
-                <ProjectTile name={row.name} index={row.tileIndex} size={30} />
-                <div className="min-w-0">
-                  <div className="truncate text-[12.5px] font-semibold leading-tight text-ab-ink">
-                    {row.name}
+
+          <div className="divide-y divide-ab-line/80">
+            {filteredRows.length === 0 ? (
+              <div className="px-4 py-8 text-center text-[12.5px] text-ab-muted">
+                No projects match the current filter.
+              </div>
+            ) : (
+              filteredRows.map((row) => (
+                <div
+                  key={row.id}
+                  className="grid h-[49px] grid-cols-[minmax(160px,1.35fr)_minmax(100px,0.85fr)_minmax(76px,0.65fr)_minmax(96px,0.8fr)_minmax(104px,0.85fr)_168px] items-center px-3.5 transition-colors hover:bg-ab-surface/40"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5 pr-2">
+                    <ProjectTile name={row.name} index={row.tileIndex} size={30} />
+                    <div className="min-w-0">
+                      <div className="truncate text-[12.5px] font-semibold leading-tight text-ab-ink">
+                        {row.name}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] leading-tight text-ab-gray">
+                        {row.category}
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] leading-tight text-ab-gray">
-                    {row.category}
+
+                  <div>
+                    <BrandIconRow brands={row.accounts} size={15} className="gap-1.5" />
+                  </div>
+
+                  <div className="whitespace-nowrap text-[12px] font-medium text-ab-body">
+                    {row.createdAdsLabel}
+                  </div>
+
+                  <div className="whitespace-nowrap text-[12px] font-medium text-ab-body tabular-nums">
+                    {row.reachCtr}
+                  </div>
+
+                  <div>
+                    <HubStatusBadge status={row.status} />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Link
+                      href={`${basePath}/post`}
+                      onClick={() => postProjectSelected(row.id)}
+                      className="inline-flex h-[27px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-surface px-2.5 text-[11px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+                    >
+                      <Upload className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
+                      <span>Post / Upload</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        moduleToast(
+                          "social",
+                          `Bizzy AI campaign for ${row.shortName} arrives with Module 10.`,
+                        )
+                      }
+                      className="inline-flex h-[27px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-surface px-2 text-[11px] font-medium text-ab-body transition-colors hover:bg-ab-raised hover:text-ab-ink"
+                    >
+                      <Sparkles className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
+                      <span>AI</span>
+                    </button>
                   </div>
                 </div>
-              </div>
-
-              <div>
-                <BrandIconRow brands={row.accounts} size={15} className="gap-1.5" />
-              </div>
-
-              <div className="text-[12px] font-medium text-ab-body">{row.createdAdsLabel}</div>
-
-              <div className="text-[12px] font-medium text-ab-body tabular-nums">
-                {row.reachCtr}
-              </div>
-
-              <div>
-                <HubStatusBadge status={row.status} />
-              </div>
-
-              <div className="flex items-center justify-end gap-1.5">
-                <Link
-                  href={`${basePath}/post`}
-                  onClick={() => postProjectSelected(row.id)}
-                  className="inline-flex h-[28px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ab-line bg-ab-surface px-2.5 text-[11.5px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
-                >
-                  <Upload className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
-                  <span>Post / Upload</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() =>
-                    moduleToast("social", `Bizzy AI campaign for ${row.shortName} arrives with Module 10.`)
-                  }
-                  className="inline-flex h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-surface px-2.5 text-[11.5px] font-medium text-ab-body transition-colors hover:bg-ab-raised hover:text-ab-ink"
-                >
-                  <Sparkles className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
-                  <span>AI</span>
-                </button>
-              </div>
-            </div>
-          ))
-        )}
+              ))
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -255,9 +267,9 @@ function HubVideoAdsSection() {
       : CREATED_VIDEO_ADS.filter((ad) => ad.projectKey === projectFilter);
 
   return (
-    <section className="flex flex-col gap-3 rounded-[14px] border border-ab-line bg-ab-bg p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+    <section className="flex flex-col gap-3 rounded-[14px] border border-ab-line bg-ab-bg p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[13.5px] font-semibold text-ab-ink">
             Created Video Ads · Ready to Upload
           </h2>
@@ -274,7 +286,7 @@ function HubVideoAdsSection() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visibleAds.map((ad) => (
           <article
             key={ad.id}
@@ -313,10 +325,10 @@ function HubVideoAdsSection() {
               </button>
             </div>
 
-            <div className="flex flex-col gap-2.5 bg-ab-bg p-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="truncate text-[12.5px] font-semibold text-ab-ink">{ad.title}</h3>
-                <BrandIconRow brands={ad.accounts} size={14} className="shrink-0 gap-1" />
+            <div className="flex flex-col gap-2.5 bg-ab-bg p-2.5 sm:p-3">
+              <div className="flex items-center justify-between gap-1.5">
+                <h3 className="truncate text-[12px] font-semibold text-ab-ink">{ad.title}</h3>
+                <BrandIconRow brands={ad.accounts} size={13} className="shrink-0 gap-1" />
               </div>
 
               <div className="flex items-center gap-2">
@@ -355,7 +367,7 @@ function BizzyRightPanel() {
   const moduleToast = useModuleToast();
 
   return (
-    <aside className="flex w-[364px] shrink-0 flex-col border-l border-ab-line bg-ab-bg">
+    <aside className="flex w-full shrink-0 flex-col border-t border-ab-line bg-ab-bg xl:w-[296px] xl:border-l xl:border-t-0 2xl:w-[348px]">
       <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
         <MascotAvatar mascot="bizzy" size={34} />
         <div className="min-w-0">
@@ -370,13 +382,13 @@ function BizzyRightPanel() {
 
       <div className="mx-4 mb-3.5 flex flex-col gap-2.5 rounded-[12px] border border-ab-line bg-ab-surface/80 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-ab-gray">
+          <span className="truncate text-[10px] font-semibold uppercase tracking-[0.04em] text-ab-gray">
             CONNECTED SOCIAL ACCOUNTS
           </span>
           <button
             type="button"
             onClick={() => oauthDialogOpened("youtube")}
-            className="text-[11.5px] font-medium text-ab-muted transition-colors hover:text-ab-ink"
+            className="shrink-0 whitespace-nowrap text-[11.5px] font-medium text-ab-muted transition-colors hover:text-ab-ink"
           >
             + Connect
           </button>
@@ -415,20 +427,20 @@ function BizzyRightPanel() {
             </div>
             <p className="text-[11.5px] leading-tight text-ab-gray">{item.channels}</p>
             <p className="text-[11px] leading-tight text-ab-gray">{item.scheduleSummary}</p>
-            <div className="mt-1 flex items-center gap-2">
+            <div className="mt-1 flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
                   moduleToast("social", `Approving "${item.title}" arrives with Module 10.`)
                 }
-                className="inline-flex h-[32px] flex-1 items-center justify-center gap-1.5 rounded-full border border-ab-border-strong bg-ab-soft px-3 text-[12px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+                className="inline-flex h-[32px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-ab-border-strong bg-ab-soft px-2.5 text-[11px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
               >
-                <Check className="size-3.5 text-ab-ink" aria-hidden="true" />
+                <Check className="size-3.5 shrink-0 text-ab-ink" aria-hidden="true" />
                 <span>Approve &amp; Auto-Post</span>
               </button>
               <Link
                 href={`${basePath}/post`}
-                className="inline-flex h-[32px] shrink-0 items-center justify-center rounded-full border border-ab-line bg-transparent px-3.5 text-[12px] font-medium text-ab-body transition-colors hover:bg-ab-soft hover:text-ab-ink"
+                className="inline-flex h-[32px] shrink-0 items-center justify-center rounded-full border border-ab-line bg-transparent px-3 text-[11.5px] font-medium text-ab-body transition-colors hover:bg-ab-soft hover:text-ab-ink"
               >
                 Edit
               </Link>
@@ -505,11 +517,10 @@ export function MarketingHubView() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-ab-stage text-ab-ink">
       <TopBar
-        rail="inline"
-        className="h-[54px] bg-ab-bg pl-4 pr-4"
+        className="h-[54px] min-h-[54px] bg-ab-bg px-3 sm:px-4"
         left={
-          <div className="flex items-center gap-3">
-            <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-ab-ink">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="shrink-0 whitespace-nowrap text-[14.5px] font-semibold tracking-[-0.01em] text-ab-ink">
               Marketing Hub
             </h1>
             <SegmentedControl
@@ -517,24 +528,24 @@ export function MarketingHubView() {
               onValueChange={hubProjectFiltered}
               options={HUB_PROJECT_FILTERS}
               size="sm"
-              className="h-[32px]"
-              itemClassName="px-3 text-[11.5px]"
+              className="hidden h-[30px] xl:inline-flex"
+              itemClassName="px-2.5 text-[11px]"
               aria-label="Filter by project"
             />
           </div>
         }
         right={
-          <div className="flex items-center gap-2">
-            <SocialAccountsPill />
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <SocialAccountsPill className="hidden h-[32px] px-2.5 text-[11.5px] lg:inline-flex" />
             <Link
               href={`${basePath}/calendar`}
-              className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line bg-ab-surface px-3.5 text-[12px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+              className="inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-full border border-ab-line bg-ab-surface px-2.5 text-[11.5px] font-medium text-ab-ink transition-colors hover:bg-ab-raised sm:px-3"
             >
               <Calendar className="size-3.5 text-ab-muted" aria-hidden="true" />
-              <span>Calendar</span>
+              <span className="hidden sm:inline">Calendar</span>
             </Link>
-            <AutopilotPill />
-            <Button asChild variant="primary" className="h-[34px] px-4 text-[12.5px]">
+            <AutopilotPill className="hidden h-[32px] px-2.5 text-[11.5px] xl:inline-flex" />
+            <Button asChild variant="primary" className="h-[32px] px-3 text-[12px] sm:px-3.5">
               <Link href={`${basePath}/post`}>
                 <Plus className="size-3.5 stroke-[2.5]" aria-hidden="true" />
                 <span>Post / Upload Ad</span>
@@ -544,8 +555,8 @@ export function MarketingHubView() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col gap-3.5 overflow-y-auto p-[18px]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col gap-3.5 p-3.5 sm:p-4 xl:overflow-y-auto">
           <HubKpiRow />
           <HubProjectsTable />
           <HubVideoAdsSection />

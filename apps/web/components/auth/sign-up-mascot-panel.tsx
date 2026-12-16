@@ -24,7 +24,7 @@ export function SignUpMascotPanel() {
           />
 
           <div className="relative flex h-full w-full items-center justify-center rounded-[24px] border-[3px] border-[#111111] bg-white px-6">
-            <p className="select-none text-center text-[48px] font-extrabold leading-none tracking-[-1.6px] text-[#111111] xl:text-[56px]">
+            <p className="select-none text-center text-[36px] font-extrabold leading-none tracking-[-1.6px] text-[#111111] xl:text-[56px]">
               Build, Film, Sell!
             </p>
           </div>

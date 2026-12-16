@@ -118,16 +118,17 @@ function CalendarMonthGrid() {
   const plannedLabel = `${scheduleAgent === "bizzy" ? "Bizzy" : "Reel"} · planned`;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-ab-line bg-ab-bg">
-      <div className="grid h-[32px] shrink-0 grid-cols-7 border-b border-ab-line">
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="flex items-center px-2.5 text-[11px] font-medium text-ab-gray">
-            {day}
-          </div>
-        ))}
-      </div>
+    <div className="flex min-h-[460px] flex-1 flex-col overflow-x-auto rounded-[12px] border border-ab-line bg-ab-bg xl:min-h-0">
+      <div className="flex min-h-0 min-w-[680px] flex-1 flex-col">
+        <div className="grid h-[32px] shrink-0 grid-cols-7 border-b border-ab-line">
+          {WEEKDAYS.map((day) => (
+            <div key={day} className="flex items-center px-2.5 text-[11px] font-medium text-ab-gray">
+              {day}
+            </div>
+          ))}
+        </div>
 
-      <div className="grid min-h-0 flex-1 grid-rows-5 divide-y divide-ab-line">
+        <div className="grid min-h-0 flex-1 grid-rows-5 divide-y divide-ab-line">
         {[0, 1, 2, 3, 4].map((rowIndex) => (
           <div key={rowIndex} className="grid min-h-0 grid-cols-7 divide-x divide-ab-line">
             {cells.slice(rowIndex * 7, rowIndex * 7 + 7).map((cell) => {
@@ -230,6 +231,7 @@ function CalendarMonthGrid() {
             })}
           </div>
         ))}
+        </div>
       </div>
     </div>
   );
@@ -250,8 +252,9 @@ function CalendarWeekView() {
   const weekCells = cells.slice(weekStart, weekStart + 7);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-ab-line bg-ab-bg">
-      <div className="grid grid-cols-7 divide-x divide-ab-line border-b border-ab-line">
+    <div className="flex min-h-[420px] flex-1 flex-col overflow-x-auto rounded-[12px] border border-ab-line bg-ab-bg xl:min-h-0">
+      <div className="flex min-h-0 min-w-[680px] flex-1 flex-col">
+        <div className="grid grid-cols-7 divide-x divide-ab-line border-b border-ab-line">
         {weekCells.map((cell, idx) => {
           const isSelected = cell.monthOffset === 0 && cell.day === selectedDay;
           return (
@@ -311,6 +314,7 @@ function CalendarWeekView() {
             </div>
           );
         })}
+        </div>
       </div>
     </div>
   );
@@ -378,7 +382,7 @@ function CalendarRightPanel() {
   const heading = `${selectedCell?.weekday ?? "Thursday"}, ${shortMonth} ${selectedDay}`;
 
   return (
-    <aside className="flex w-[340px] shrink-0 flex-col border-l border-ab-line bg-ab-bg px-3.5 py-4">
+    <aside className="flex w-full shrink-0 flex-col border-t border-ab-line bg-ab-bg px-3.5 py-4 xl:w-[292px] xl:border-l xl:border-t-0 2xl:w-[332px]">
       <div className="px-0.5">
         <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-ab-ink">{heading}</h2>
         <p className="mt-0.5 text-[12px] text-ab-gray">
@@ -507,10 +511,9 @@ export function MarketingCalendarView() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-ab-stage text-ab-ink">
       <TopBar
-        rail="inline"
-        className="h-[54px] bg-ab-bg pl-4 pr-4"
+        className="h-[54px] min-h-[54px] bg-ab-bg px-3 sm:px-4"
         left={
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Breadcrumb
               items={[{ label: "Marketing Hub", href: basePath }, { label: "Calendar" }]}
             />
@@ -519,17 +522,17 @@ export function MarketingCalendarView() {
               onValueChange={calendarProjectFiltered}
               options={HUB_PROJECT_FILTERS}
               size="sm"
-              className="h-[32px]"
-              itemClassName="px-3 text-[11.5px]"
+              className="hidden h-[30px] xl:inline-flex"
+              itemClassName="px-2.5 text-[11px]"
               aria-label="Filter calendar by project"
             />
           </div>
         }
         right={
-          <div className="flex items-center gap-2">
-            <SocialAccountsPill />
-            <AutopilotPill />
-            <Button asChild variant="primary" className="h-[34px] px-4 text-[12.5px]">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <SocialAccountsPill className="hidden h-[32px] px-2.5 text-[11.5px] lg:inline-flex" />
+            <AutopilotPill className="hidden h-[32px] px-2.5 text-[11.5px] xl:inline-flex" />
+            <Button asChild variant="primary" className="h-[32px] px-3 text-[12px] sm:px-3.5">
               <Link href={`${basePath}/post`}>
                 <CalendarPlus className="size-3.5" aria-hidden="true" />
                 <span>Schedule post</span>
@@ -539,9 +542,9 @@ export function MarketingCalendarView() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-ab-stage px-5 pb-5 pt-4">
-          <div className="mb-3.5 flex shrink-0 items-center justify-between gap-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col bg-ab-stage px-3.5 pb-4 pt-3.5 sm:px-4 xl:overflow-hidden">
+          <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-ab-ink">
                 {monthHeading}

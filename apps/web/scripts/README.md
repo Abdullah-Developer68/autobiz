@@ -8,12 +8,12 @@ fonts before each shot. Playwright comes from the repo root (`@playwright/test`)
 `pnpm install` at the root first and `npx playwright install chromium` once if the browser is missing.
 
 ```bash
-node scripts/ui-shot.mjs <baseUrl> <outDir> <path...> [--sidebar=expanded|compact] [--wait=ms]
+node scripts/ui-shot.mjs <baseUrl> <outDir> <path...> [--viewport=1440x960] [--scale=1.5] [--wait=ms]
 ```
 
-- `--sidebar` seeds the persisted layout store (`localStorage["autobiz-layout"]`) before load, so
-  the same route can be shot with the expanded sidebar or the compact rail. The suffix is added to the
-  file name.
+- `--viewport` sets the browser viewport (default `1440x960`, e.g. `--viewport=768x1024` or
+  `--viewport=390x844`). The viewport suffix is appended to the filename when specified.
+- `--scale` sets `deviceScaleFactor` (default `1.5` at `1440` wide, `1` otherwise).
 - `--wait` is extra settle time after network idle (default 600 ms).
 - File names come from the path: `/w/crumb-co/settings` -> `w_crumb-co_settings.png`.
 
@@ -43,8 +43,8 @@ node scripts/ui-shot.mjs http://localhost:3100 ../../.shots \
   /w/crumb-co/studio /w/crumb-co/marketing \
   /w/crumb-co/marketing/post /w/crumb-co/marketing/calendar
 
-node scripts/ui-shot.mjs http://localhost:3100 ../../.shots --sidebar=compact \
-  /w/crumb-co/p/33333333-3333-4333-8333-333333333331 /w/crumb-co/studio
+node scripts/ui-shot.mjs http://localhost:3100 ../../.shots --viewport=390x844 \
+  /w/crumb-co /w/crumb-co/p/33333333-3333-4333-8333-333333333331 /w/crumb-co/studio
 ```
 
 Stop the second server with `Ctrl+C`; delete `.next-ui` when done if you want the space back.

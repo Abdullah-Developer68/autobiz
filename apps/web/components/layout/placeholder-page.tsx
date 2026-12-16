@@ -13,7 +13,6 @@ type PlaceholderPageProps = {
   mascot?: Mascot;
   right?: ReactNode;
   center?: ReactNode;
-  rail?: "inline" | "floating" | "none";
 };
 
 export function PlaceholderPage({
@@ -22,11 +21,10 @@ export function PlaceholderPage({
   mascot = "bizzy",
   right,
   center,
-  rail = "inline",
 }: PlaceholderPageProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <TopBar left={<Breadcrumb items={crumbs} />} center={center} right={right} rail={rail} />
+      <TopBar left={<Breadcrumb items={crumbs} />} center={center} right={right} />
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <MascotAvatar mascot={mascot} size={72} />
         <div className="space-y-1">

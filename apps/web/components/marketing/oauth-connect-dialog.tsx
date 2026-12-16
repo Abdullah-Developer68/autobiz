@@ -59,9 +59,9 @@ export function OAuthConnectDialog() {
     <Dialog open={open} onOpenChange={(next) => !next && oauthDialogClosed()}>
       <DialogContent
         showClose={false}
-        className="grid h-[640px] max-h-[calc(100vh-2rem)] w-[840px] max-w-[calc(100vw-2rem)] grid-cols-[300px_1fr] gap-0 overflow-hidden rounded-[20px] border border-ab-line bg-ab-bg p-0"
+        className="grid max-h-[calc(100vh-2rem)] w-[840px] max-w-[calc(100vw-2rem)] grid-cols-1 gap-0 overflow-y-auto rounded-[20px] border border-ab-line bg-ab-bg p-0 md:h-[640px] md:grid-cols-[288px_1fr] md:overflow-hidden"
       >
-        <div className="flex flex-col border-r border-ab-line bg-ab-stage p-5">
+        <div className="flex flex-col border-b border-ab-line bg-ab-stage p-4 md:border-b-0 md:border-r md:p-5">
           <DialogTitle className="text-[15px] font-semibold text-ab-ink">
             Connected accounts
           </DialogTitle>
@@ -139,7 +139,7 @@ export function OAuthConnectDialog() {
           </div>
         </div>
 
-        <div className="relative flex flex-col bg-ab-bg px-10 pb-7 pt-8">
+        <div className="relative flex flex-col bg-ab-bg px-5 pb-6 pt-6 md:px-10 md:pb-7 md:pt-8">
           <button
             type="button"
             onClick={oauthDialogClosed}

@@ -170,9 +170,9 @@ export function VaultSection() {
           {credentials.map((cred) => (
             <div
               key={cred.id}
-              className="flex w-full flex-wrap items-center gap-[10px] border-t border-ab-line py-[9px]"
+              className="flex w-full flex-wrap items-center gap-[8px] border-t border-ab-line py-[9px]"
             >
-              <span className="w-[140px] shrink-0 truncate text-[12px] font-medium text-ab-ink">
+              <span className="w-[100px] shrink-0 truncate text-[12px] font-medium text-ab-ink">
                 {cred.provider}
               </span>
 
@@ -180,11 +180,11 @@ export function VaultSection() {
                 {formatMaskedKey(cred.provider, cred.last4)}
               </span>
 
-              <span className="w-[100px] shrink-0 whitespace-nowrap text-[11px] text-ab-gray">
+              <span className="w-[82px] shrink-0 whitespace-nowrap text-[11px] text-ab-gray">
                 Added {formatRelativeTime(cred.createdAt)}
               </span>
 
-              <div className="flex shrink-0 items-center gap-[10px]">
+              <div className="flex shrink-0 items-center gap-[6px]">
                 <Button
                   type="button"
                   variant="outline"

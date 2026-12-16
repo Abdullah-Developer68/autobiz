@@ -75,7 +75,7 @@ export function WorkspaceDashboard() {
               onChange={(e) => searchQueryChanged(e.target.value)}
               placeholder="Search projects, posts, reels"
               aria-label="Search projects"
-              containerClassName="hidden w-[280px] sm:flex"
+              containerClassName="hidden w-[220px] md:flex xl:w-[280px]"
             />
 
             <Popover
@@ -127,7 +127,7 @@ export function WorkspaceDashboard() {
       />
 
       <div className="flex-1 overflow-y-auto">
-        <div className="flex w-full flex-col gap-[20px] px-[28px] py-[24px] xl:flex-row xl:items-start">
+        <div className="flex w-full flex-col gap-[20px] px-4 py-5 sm:px-[28px] sm:py-[24px] xl:flex-row xl:items-start">
           <div className="flex min-w-0 flex-1 flex-col gap-[20px]">
             <div className="flex w-full flex-col gap-[4px]">
               <h1 className="text-[26px] font-semibold leading-normal tracking-[-0.5px] text-ab-ink">

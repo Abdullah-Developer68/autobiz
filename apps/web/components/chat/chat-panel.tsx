@@ -30,7 +30,9 @@ export function ChatPanel({ layout }: { layout: "full" | "split" }) {
       aria-label="Chat with Byte"
       className={cn(
         "relative flex h-full min-w-0 flex-col bg-ab-bg",
-        layout === "split" ? "w-full shrink-0 border-ab-line lg:w-[400px] lg:border-r" : "w-full flex-1",
+        layout === "split"
+          ? "w-full shrink-0 border-ab-line lg:w-[340px] xl:w-[388px] lg:border-r"
+          : "w-full flex-1",
       )}
     >
       <ChatHeader layout={layout} />

@@ -41,15 +41,15 @@ export function PresentationOverlay({ projectName }: PresentationOverlayProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Analytics presentation mode"
-      className="fixed inset-0 z-50 overflow-y-auto bg-ab-stage px-6 py-[28px]"
+      className="fixed inset-0 z-50 overflow-y-auto bg-ab-stage px-4 py-5 sm:px-6 sm:py-[28px]"
     >
       <div className="mx-auto flex w-full flex-col gap-[22px]">
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ab-gray">
               {dataset.reportEyebrow}
             </p>
-            <h1 className="mt-1.5 truncate text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-ab-ink">
+            <h1 className="mt-1.5 text-[20px] font-bold leading-[1.15] tracking-[-0.025em] text-ab-ink sm:truncate sm:text-[28px]">
               {headline}
             </h1>
           </div>

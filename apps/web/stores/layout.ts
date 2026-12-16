@@ -1,16 +1,12 @@
-// Layout domain store: sidebar state (expanded / compact, persisted), overlay sidebar, popovers,
-// dialogs and the builder panel mode.
+// Layout domain store: responsive mobile sidebar drawer, popovers, dialogs, and builder panel mode.
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { BuilderPanelMode, SidebarState } from "@/types/layout";
+import type { BuilderPanelMode } from "@/types/layout";
 
 type LayoutActions = {
-  sidebarExpanded: () => void;
-  sidebarCollapsed: () => void;
-  // Compact rail "»": overlay when the builder preview panel is open, else expand in place
-  sidebarRequested: () => void;
+  sidebarOverlayOpened: () => void;
   sidebarOverlayClosed: () => void;
-  sidebarToggled: () => void;
+  sidebarOverlayToggled: () => void;
   projectPickerOpenChanged: (open: boolean) => void;
   projectPickerToggled: () => void;
   projectPickerClosed: () => void;
@@ -26,7 +22,6 @@ type LayoutActions = {
 };
 
 type LayoutState = {
-  sidebarState: SidebarState;
   sidebarOverlayOpen: boolean;
   projectPickerOpen: boolean;
   workspaceMenuOpen: boolean;
@@ -40,8 +35,7 @@ type LayoutState = {
 
 const useLayoutStore = create<LayoutState>()(
   persist(
-    (set, get) => ({
-      sidebarState: "expanded",
+    (set) => ({
       sidebarOverlayOpen: false,
       projectPickerOpen: false,
       workspaceMenuOpen: false,
@@ -50,18 +44,12 @@ const useLayoutStore = create<LayoutState>()(
       previewPanelVisible: false,
       lastProjectId: null,
       actions: {
-        sidebarExpanded: () => set({ sidebarState: "expanded", sidebarOverlayOpen: false }),
-        sidebarCollapsed: () =>
-          set({ sidebarState: "compact", sidebarOverlayOpen: false, projectPickerOpen: false }),
-        sidebarRequested: () =>
-          get().previewPanelVisible
-            ? set({ sidebarOverlayOpen: true })
-            : set({ sidebarState: "expanded", sidebarOverlayOpen: false }),
+        sidebarOverlayOpened: () => set({ sidebarOverlayOpen: true }),
         sidebarOverlayClosed: () => set({ sidebarOverlayOpen: false, projectPickerOpen: false }),
-        sidebarToggled: () =>
+        sidebarOverlayToggled: () =>
           set((s) => ({
-            sidebarState: s.sidebarState === "expanded" ? "compact" : "expanded",
-            sidebarOverlayOpen: false,
+            sidebarOverlayOpen: !s.sidebarOverlayOpen,
+            projectPickerOpen: false,
           })),
         projectPickerOpenChanged: (open) =>
           set(
@@ -106,8 +94,7 @@ const useLayoutStore = create<LayoutState>()(
         },
         removeItem: (key) => localStorage.removeItem(key),
       })),
-      // Only the user's sidebar preference and last project survive reloads
-      partialize: (s) => ({ sidebarState: s.sidebarState, lastProjectId: s.lastProjectId }),
+      partialize: (s) => ({ lastProjectId: s.lastProjectId }),
       // Rehydrated by AppShell after hydration so server and client markup match
       skipHydration: true,
     },
@@ -119,8 +106,6 @@ export function rehydrateLayoutStore() {
   return useLayoutStore.persist.rehydrate();
 }
 
-export const useSidebarState = () => useLayoutStore((s) => s.sidebarState);
-export const useSidebarOpen = () => useLayoutStore((s) => s.sidebarState === "expanded");
 export const useSidebarOverlayOpen = () => useLayoutStore((s) => s.sidebarOverlayOpen);
 export const useProjectPickerOpen = () => useLayoutStore((s) => s.projectPickerOpen);
 export const useWorkspaceMenuOpen = () => useLayoutStore((s) => s.workspaceMenuOpen);

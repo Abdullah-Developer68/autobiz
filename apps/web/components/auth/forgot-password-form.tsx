@@ -127,7 +127,7 @@ export function ForgotPasswordForm() {
         </p>
       </div>
 
-      <ol aria-label="Recovery steps" className="flex w-full items-center gap-2">
+      <ol aria-label="Recovery steps" className="flex w-full items-center gap-1.5 sm:gap-2">
         {STEPS.map((label, index) => {
           const stepIndex = index as 0 | 1 | 2;
           const done = index < step;
@@ -136,13 +136,13 @@ export function ForgotPasswordForm() {
             <li
               key={label}
               aria-current={active ? "step" : undefined}
-              className={cn("flex items-center gap-2", index > 0 && "flex-1")}
+              className={cn("flex items-center gap-1.5 sm:gap-2", index > 0 && "flex-1")}
             >
               {index > 0 && (
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "h-px min-w-6 flex-1 transition-colors",
+                    "h-px min-w-2 flex-1 transition-colors sm:min-w-6",
                     index <= step ? "bg-ab-accent" : "bg-ab-line",
                   )}
                 />
@@ -220,7 +220,7 @@ export function ForgotPasswordForm() {
               Verification code
             </label>
 
-            <div className="grid grid-cols-6 gap-[8px]">
+            <div className="grid grid-cols-6 gap-1.5 sm:gap-[8px]">
               {digits.map((digit, index) => (
                 <input
                   key={index}
@@ -237,7 +237,7 @@ export function ForgotPasswordForm() {
                   onChange={(e) => handleDigitChange(index, e.target.value)}
                   onKeyDown={(e) => handleDigitKeyDown(index, e)}
                   onPaste={handleDigitPaste}
-                  className="h-[56px] w-full rounded-[12px] border border-ab-ring bg-ab-surface text-center text-[22px] font-semibold text-ab-ink outline-none transition-colors focus:border-[1.5px] focus:border-ab-gray"
+                  className="h-[48px] w-full rounded-[12px] border border-ab-ring bg-ab-surface text-center text-[18px] font-semibold text-ab-ink outline-none transition-colors focus:border-[1.5px] focus:border-ab-gray sm:h-[56px] sm:text-[22px]"
                 />
               ))}
             </div>

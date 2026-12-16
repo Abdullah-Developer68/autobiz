@@ -68,9 +68,9 @@ const TOOLBAR_GROUPS: ReadonlyArray<ReadonlyArray<ToolSpec>> = [
 ];
 
 const FRAME_CLASSES = {
-  "9:16": "h-[444px] w-[250px]",
-  "16:9": "h-[280px] w-[498px]",
-  "1:1": "h-[368px] w-[368px]",
+  "9:16": "h-[min(444px,100%)] aspect-[9/16] max-w-full",
+  "16:9": "w-[min(498px,100%)] aspect-video max-h-full",
+  "1:1": "h-[min(368px,100%)] aspect-square max-w-full",
 } as const;
 
 export function EditorStage() {
@@ -92,11 +92,11 @@ export function EditorStage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ab-stage">
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-between px-6 py-[14px]">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-between px-3 py-[14px] sm:px-6">
         <div
           role="toolbar"
           aria-label="Clip editing tools"
-          className="inline-flex h-[38px] shrink-0 items-center rounded-full border border-ab-line bg-ab-surface px-2"
+          className="inline-flex h-[38px] max-w-full shrink-0 items-center overflow-x-auto rounded-full border border-ab-line bg-ab-surface px-2"
         >
           {TOOLBAR_GROUPS.map((group, groupIndex) => (
             <div key={groupIndex} className="flex items-center gap-1">

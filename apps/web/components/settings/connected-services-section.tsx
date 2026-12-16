@@ -42,14 +42,14 @@ export function ConnectedServicesSection() {
         {SETTINGS_SAMPLE.connectedServices.map((service) => (
           <div
             key={service.id}
-            className="flex flex-col gap-[10px] rounded-[14px] border border-ab-line bg-ab-surface p-[14px]"
+            className="flex flex-col gap-[10px] rounded-[14px] border border-ab-line bg-ab-surface p-[12px] 2xl:p-[14px]"
           >
-            <div className="flex w-full items-center gap-[10px]">
-              <span className="flex size-[34px] shrink-0 items-center justify-center rounded-[10px] border border-ab-line bg-ab-soft">
+            <div className="flex w-full items-center gap-[8px]">
+              <span className="flex size-[32px] shrink-0 items-center justify-center rounded-[10px] border border-ab-line bg-ab-soft">
                 <ServiceIcon icon={service.icon} />
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-[1px]">
-                <span className="truncate text-[14px] font-semibold text-ab-ink">
+                <span className="truncate text-[13px] font-semibold text-ab-ink">
                   {service.name}
                 </span>
                 <span className="truncate text-[11px] text-ab-gray">{service.description}</span>
@@ -57,9 +57,11 @@ export function ConnectedServicesSection() {
               <StatusPill label={service.status} tone="green" />
             </div>
 
-            <div className="flex w-full items-center gap-[8px]">
-              <span className="truncate font-mono text-[12px] text-ab-body">{service.account}</span>
-              <span className="whitespace-nowrap text-[11px] text-ab-gray">· {service.meta}</span>
+            <div className="flex w-full items-center gap-[5px]">
+              <span className="truncate font-mono text-[10.5px] text-ab-body">{service.account}</span>
+              <span className="shrink-0 whitespace-nowrap text-[10.5px] text-ab-gray">
+                · {service.meta}
+              </span>
               <span className="flex-1" />
               <button
                 type="button"
@@ -69,7 +71,7 @@ export function ConnectedServicesSection() {
                     `Disconnecting ${service.name} arrives with BYOA deployment.`,
                   )
                 }
-                className="shrink-0 text-[12px] font-medium text-ab-danger-pink hover:underline"
+                className="shrink-0 text-[11px] font-medium text-ab-danger-pink hover:underline"
               >
                 Disconnect
               </button>
@@ -86,7 +88,7 @@ export function ConnectedServicesSection() {
           </span>
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-[8px]">
+        <div className="flex w-full flex-wrap items-center gap-[6px]">
           {SETTINGS_SAMPLE.socialAccounts.map((account) => (
             <button
               key={account.brand}
@@ -94,9 +96,9 @@ export function ConnectedServicesSection() {
               onClick={() =>
                 moduleToast("social", `Managing ${account.label} arrives with Social publishing.`)
               }
-              className="inline-flex h-[30px] shrink-0 items-center gap-[6px] rounded-full border border-ab-line bg-ab-soft px-[10px] text-[11px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
+              className="inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border border-ab-line bg-ab-soft px-[9px] text-[11px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
             >
-              <BrandIcon brand={account.brand} size={16} />
+              <BrandIcon brand={account.brand} size={15} />
               <span>{account.label}</span>
             </button>
           ))}
@@ -104,7 +106,7 @@ export function ConnectedServicesSection() {
           <button
             type="button"
             onClick={() => moduleToast("social", "Connecting social channels arrives in Module 10.")}
-            className="inline-flex h-[30px] shrink-0 items-center gap-[6px] rounded-full border border-dashed border-ab-ring px-[10px] text-[11px] font-medium text-ab-gray transition-colors hover:border-ab-border-strong hover:text-ab-ink"
+            className="inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border border-dashed border-ab-ring px-[9px] text-[11px] font-medium text-ab-gray transition-colors hover:border-ab-border-strong hover:text-ab-ink"
           >
             <Plus className="size-[13px]" aria-hidden="true" />
             <span>Connect {remainingSocialCount} more</span>

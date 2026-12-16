@@ -30,17 +30,17 @@ export function AnalyticsDashboardGrid({ presentation = false }: AnalyticsDashbo
 
   return (
     <div className="flex flex-col gap-[14px]">
-      <section aria-label="Key metrics" className="grid grid-cols-4 gap-3">
+      <section aria-label="Key metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {dataset.kpis.map((kpi) => (
           <div
             key={kpi.id}
             className={cn(
-              "flex flex-col justify-between rounded-[14px] border border-ab-line bg-ab-surface px-[18px]",
+              "flex flex-col justify-between rounded-[14px] border border-ab-line bg-ab-surface px-4 sm:px-[18px]",
               presentation ? "h-[106px] py-[18px]" : "h-[96px] py-[15px]",
             )}
           >
             <p className="text-[12px] leading-none text-ab-muted">{kpi.label}</p>
-            <p className="text-[30px] font-bold leading-none tracking-[-0.025em] text-ab-ink tabular-nums">
+            <p className="text-[26px] font-bold leading-none tracking-[-0.025em] text-ab-ink tabular-nums sm:text-[30px]">
               {kpi.value}
             </p>
             <p
@@ -55,7 +55,7 @@ export function AnalyticsDashboardGrid({ presentation = false }: AnalyticsDashbo
         ))}
       </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_330px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
         <VisitorsChartCard />
 
         <section
@@ -85,12 +85,12 @@ export function AnalyticsDashboardGrid({ presentation = false }: AnalyticsDashbo
         </section>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_330px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
         <section
           aria-label="Top pages"
-          className="overflow-hidden rounded-[14px] border border-ab-line bg-ab-surface px-[18px] pb-1 pt-[14px]"
+          className="overflow-x-auto rounded-[14px] border border-ab-line bg-ab-surface px-[18px] pb-1 pt-[14px]"
         >
-          <table className="w-full border-collapse text-left">
+          <table className="w-full min-w-[360px] border-collapse text-left">
             <thead>
               <tr className="text-[11px] font-medium text-ab-gray">
                 <th className="pb-2.5 font-medium">Top pages</th>

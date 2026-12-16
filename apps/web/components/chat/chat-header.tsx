@@ -42,7 +42,6 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
 
   return (
     <TopBar
-      rail={layout === "full" ? "inline" : "floating"}
       className={cn("gap-2", layout === "split" ? "px-3.5" : "pr-[62px]")}
       left={
         <Popover open={pickerOpen} onOpenChange={setPickerOpen}>

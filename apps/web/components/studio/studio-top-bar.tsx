@@ -52,8 +52,7 @@ export function StudioTopBar() {
 
   return (
     <TopBar
-      rail="inline"
-      className="h-[56px] bg-ab-bg px-3"
+      className="h-[56px] min-h-[56px] bg-ab-bg px-3"
       left={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -92,8 +91,8 @@ export function StudioTopBar() {
         </DropdownMenu>
       }
       right={
-        <div className="flex items-center gap-2">
-          <div className="mr-1 flex items-center gap-0.5">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="mr-0.5 hidden items-center gap-0.5 md:flex">
             <IconButton
               label="Undo"
               tone="plain"
@@ -126,6 +125,7 @@ export function StudioTopBar() {
             value={aspectRatio}
             onValueChange={aspectRatioSelected}
             options={STUDIO_ASPECT_RATIOS}
+            className="hidden sm:inline-flex"
             itemClassName="px-2.5 text-[12px]"
           />
 
@@ -134,21 +134,21 @@ export function StudioTopBar() {
             aria-pressed={reelPanelOpen}
             onClick={reelPanelToggled}
             className={cn(
-              "inline-flex h-[34px] shrink-0 items-center gap-2 rounded-full border pl-1.5 pr-3 text-[12px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+              "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[12px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60 sm:gap-2 sm:pr-3",
               reelPanelOpen
                 ? "border-ab-border-strong bg-ab-soft text-ab-ink"
                 : "border-ab-line bg-ab-surface text-ab-muted hover:text-ab-ink",
             )}
           >
             <MascotAvatar mascot="reel" size={22} className="bg-white/95 object-cover" />
-            <span>Reel AI</span>
+            <span className="hidden xs:inline sm:inline">Reel AI</span>
           </button>
 
           <IconButton
             label="Share video"
             size="sm"
             tone="ring"
-            className="size-[34px]"
+            className="hidden size-[34px] sm:inline-flex"
             onClick={() =>
               moduleToast("video", "Shareable preview links arrive with Module 9.")
             }
@@ -159,13 +159,13 @@ export function StudioTopBar() {
           <Button
             variant="primary"
             size="sm"
-            className="h-[34px] px-3.5 text-[13px]"
+            className="h-[34px] px-3 text-[12.5px] sm:px-3.5 sm:text-[13px]"
             onClick={() =>
               moduleToast("video", "MP4 rendering and export arrive with Module 9.")
             }
           >
             <Upload className="size-3.5 stroke-[2.2]" aria-hidden="true" />
-            Export
+            <span>Export</span>
           </Button>
         </div>
       }

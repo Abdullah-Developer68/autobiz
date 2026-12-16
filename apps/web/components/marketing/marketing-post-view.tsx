@@ -86,7 +86,7 @@ function PostLeftColumn() {
     CREATED_VIDEO_ADS.find((ad) => ad.id === creativeId) ?? CREATED_VIDEO_ADS[0]!;
 
   return (
-    <aside className="flex w-[404px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-ab-line bg-ab-bg p-4">
+    <aside className="flex w-full shrink-0 flex-col gap-3.5 border-b border-ab-line bg-ab-bg p-3.5 xl:w-[318px] xl:overflow-y-auto xl:border-b-0 xl:border-r 2xl:w-[368px] 2xl:p-4">
       <div
         role="tablist"
         aria-label="Post type"
@@ -102,7 +102,7 @@ function PostLeftColumn() {
               aria-selected={active}
               onClick={() => postMediaModeSelected(tab.value)}
               className={cn(
-                "flex h-full items-center justify-center rounded-[7px] text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+                "flex h-full items-center justify-center whitespace-nowrap rounded-[7px] px-0.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60 2xl:text-[11.5px]",
                 active
                   ? "border border-ab-line bg-ab-surface text-ab-ink"
                   : "border border-transparent text-ab-muted hover:text-ab-ink",
@@ -118,32 +118,32 @@ function PostLeftColumn() {
         <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-ab-gray">
           SELECTED AD CREATIVE
         </span>
-        <div className="flex items-center gap-3 rounded-[12px] border border-ab-line bg-ab-surface p-3">
-          <div className="relative size-[66px] shrink-0 overflow-hidden rounded-[8px] border border-ab-line">
+        <div className="flex items-center gap-2.5 rounded-[12px] border border-ab-line bg-ab-surface p-2.5">
+          <div className="relative size-[58px] shrink-0 overflow-hidden rounded-[8px] border border-ab-line">
             <Image
               src={activeCreative.thumbnail}
               alt={activeCreative.title}
               fill
-              sizes="66px"
+              sizes="58px"
               className="object-cover"
             />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold text-ab-ink">
+            <div className="truncate text-[12.5px] font-semibold text-ab-ink">
               {activeCreative.title}
             </div>
-            <div className="mt-0.5 text-[11px] text-ab-gray tabular-nums">
+            <div className="mt-0.5 truncate text-[10.5px] text-ab-gray tabular-nums">
               {activeCreative.duration} · {activeCreative.ratio} · {activeCreative.resolution} ·{" "}
               {activeCreative.fileSize}
             </div>
-            <div className="mt-2 flex items-center gap-2.5">
-              <span className="inline-flex h-[20px] items-center rounded-[5px] border border-ab-line bg-ab-soft px-2 text-[10.5px] font-medium text-ab-muted">
+            <div className="mt-2 flex items-center gap-2">
+              <span className="inline-flex h-[20px] shrink-0 items-center whitespace-nowrap rounded-[5px] border border-ab-line bg-ab-soft px-1.5 text-[10px] font-medium text-ab-muted">
                 {activeCreative.sourceLabel}
               </span>
               <button
                 type="button"
                 onClick={postCreativeSwapped}
-                className="text-[11.5px] font-medium text-ab-body transition-colors hover:text-ab-ink"
+                className="shrink-0 whitespace-nowrap text-[11px] font-medium text-ab-body transition-colors hover:text-ab-ink"
               >
                 Swap ad
               </button>
@@ -154,10 +154,10 @@ function PostLeftColumn() {
         <button
           type="button"
           onClick={() => moduleToast("social", "Direct media upload arrives with Module 10.")}
-          className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-ab-line bg-ab-stage/55 text-[12px] text-ab-muted transition-colors hover:border-ab-border-strong hover:text-ab-ink"
+          className="flex h-[46px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-dashed border-ab-line bg-ab-stage/55 px-2.5 text-[11px] text-ab-muted transition-colors hover:border-ab-border-strong hover:text-ab-ink"
         >
-          <Upload className="size-3.5 text-ab-muted" aria-hidden="true" />
-          <span>Or upload MP4, MOV, PNG from your computer</span>
+          <Upload className="size-3.5 shrink-0 text-ab-muted" aria-hidden="true" />
+          <span className="truncate">Or upload MP4, MOV, PNG from your computer</span>
         </button>
       </div>
 
@@ -267,33 +267,33 @@ function PostCenterColumn() {
   const accountLabel = count === 1 ? "account" : "accounts";
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-ab-bg">
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-        <div className="flex items-center gap-3 rounded-[12px] border border-ab-line bg-ab-surface px-3.5 py-3">
-          <MascotAvatar mascot="bizzy" size={34} />
+    <div className="flex min-w-0 flex-1 flex-col bg-ab-bg xl:overflow-hidden">
+      <div className="flex flex-1 flex-col gap-3.5 px-4 py-4 sm:px-5 xl:overflow-y-auto">
+        <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-ab-line bg-ab-surface px-3.5 py-2.5 sm:flex-nowrap">
+          <MascotAvatar mascot="bizzy" size={32} />
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold leading-tight text-ab-ink">
+            <div className="text-[12.5px] font-semibold leading-tight text-ab-ink">
               Let Bizzy AI handle captions, tags &amp; upload
             </div>
-            <div className="mt-0.5 text-[11.5px] leading-tight text-ab-gray">
+            <div className="mt-0.5 text-[11px] leading-tight text-ab-gray">
               Adapts hook, hashtags &amp; best posting time per platform.
             </div>
           </div>
           <button
             type="button"
             onClick={postAiRewritten}
-            className="inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-full border border-ab-border-strong bg-ab-bg px-3.5 text-[12px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+            className="inline-flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ab-border-strong bg-ab-bg px-3 text-[11.5px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
           >
             <Sparkles className="size-3.5 text-ab-muted" aria-hidden="true" />
             <span>Auto-Write with AI</span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={postAllAccountsToggled}
-            className="inline-flex h-[30px] items-center rounded-full border border-ab-border-strong bg-ab-soft px-3 text-[12px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+            className="inline-flex h-[28px] shrink-0 items-center whitespace-nowrap rounded-full border border-ab-border-strong bg-ab-soft px-2.5 text-[11.5px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
           >
             All {count} Selected
           </button>
@@ -306,13 +306,13 @@ function PostCenterColumn() {
                 aria-pressed={active}
                 onClick={() => postAccountToggled(account.id)}
                 className={cn(
-                  "inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors",
+                  "inline-flex h-[28px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[11.5px] font-medium transition-colors",
                   active
                     ? "border-ab-line bg-ab-surface text-ab-body hover:border-ab-border-strong hover:text-ab-ink"
                     : "border-ab-line/60 bg-transparent text-ab-gray opacity-55 hover:opacity-85",
                 )}
               >
-                <BrandIcon brand={account.id} size={14} title={account.chipLabel} />
+                <BrandIcon brand={account.id} size={13} title={account.chipLabel} />
                 <span>{account.chipLabel}</span>
               </button>
             );
@@ -375,7 +375,7 @@ function PostCenterColumn() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="post-cta"
@@ -412,7 +412,7 @@ function PostCenterColumn() {
           <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-ab-gray">
             PUBLISHING SCHEDULE
           </span>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {SCHEDULE_OPTIONS.map((option) => {
               const selected = option.value === scheduleMode;
               const Icon = option.Icon;
@@ -423,17 +423,17 @@ function PostCenterColumn() {
                   aria-pressed={selected}
                   onClick={() => postScheduleModeSelected(option.value)}
                   className={cn(
-                    "flex flex-col gap-1 rounded-[10px] border px-3.5 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+                    "flex flex-col gap-1 rounded-[10px] border px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
                     selected
                       ? "border-ab-chip-selected bg-ab-soft"
                       : "border-ab-line bg-ab-surface hover:border-ab-border-strong",
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ab-ink">
-                    <Icon className="size-3.5 text-ab-muted" aria-hidden="true" />
+                  <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-ab-ink">
+                    <Icon className="size-3.5 shrink-0 text-ab-muted" aria-hidden="true" />
                     <span>{option.label}</span>
                   </span>
-                  <span className="text-[11px] text-ab-gray">{option.description}</span>
+                  <span className="text-[10.5px] leading-snug text-ab-gray">{option.description}</span>
                 </button>
               );
             })}
@@ -441,9 +441,9 @@ function PostCenterColumn() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-ab-line bg-ab-bg px-5 py-3.5">
-        <div className="flex items-center gap-2 text-[12.5px] text-ab-body">
-          <Check className="size-3.5 text-ab-muted" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-ab-line bg-ab-bg px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-2 text-[12px] text-ab-body">
+          <Check className="size-3.5 shrink-0 text-ab-muted" aria-hidden="true" />
           <span>
             Ready to upload across {count} social {accountLabel}
           </span>
@@ -453,7 +453,7 @@ function PostCenterColumn() {
           onClick={() =>
             moduleToast("social", `Auto-publishing to ${count} ${accountLabel} arrives with Module 10.`)
           }
-          className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-ab-border-strong bg-ab-surface px-4 text-[12.5px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+          className="inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ab-border-strong bg-ab-surface px-3.5 text-[12px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
         >
           <Sparkles className="size-3.5 text-ab-muted" aria-hidden="true" />
           <span>
@@ -484,7 +484,7 @@ function PostPreviewColumn() {
     title === DEFAULT_POST_COPY.title ? DEFAULT_POST_COPY.previewCaption : `${title} #crumbco #sourdough`;
 
   return (
-    <aside className="flex w-[384px] shrink-0 flex-col justify-between border-l border-ab-line bg-ab-stage p-4">
+    <aside className="flex w-full shrink-0 flex-col justify-between border-t border-ab-line bg-ab-stage p-3.5 xl:w-[286px] xl:border-l xl:border-t-0 2xl:w-[356px] 2xl:p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-ab-gray">
           LIVE AD PREVIEW
@@ -499,7 +499,7 @@ function PostPreviewColumn() {
         </button>
       </div>
 
-      <div className="relative mx-auto my-4 h-[556px] w-[314px] overflow-hidden rounded-[22px] border border-ab-popover-line shadow-[0_18px_40px_#00000080]">
+      <div className="relative mx-auto my-3 aspect-[9/16] max-h-[486px] w-full max-w-[264px] overflow-hidden rounded-[22px] border border-ab-popover-line shadow-[0_18px_40px_#00000080] 2xl:max-h-[556px] 2xl:max-w-[314px]">
         <Image
           src={activeCreative.thumbnail}
           alt={activeCreative.title}
@@ -578,22 +578,27 @@ export function MarketingPostView() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-ab-bg text-ab-ink">
       <TopBar
-        rail="inline"
-        className="h-[54px] bg-ab-bg pl-4 pr-4"
+        className="h-[54px] min-h-[54px] bg-ab-bg px-3 sm:px-4"
         left={
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Breadcrumb
               items={[{ label: "Marketing Hub", href: basePath }, { label: "Post & Upload Ad" }]}
             />
-            <MarketingProjectSelect value={projectId} onSelect={postProjectSelected} />
+            <MarketingProjectSelect
+              value={projectId}
+              onSelect={postProjectSelected}
+              className="hidden md:inline-flex"
+            />
           </div>
         }
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Button
               variant="outline"
-              onClick={() => moduleToast("social", "Saving social post drafts arrives with Module 10.")}
-              className="h-[34px] px-4 text-[12.5px]"
+              onClick={() =>
+                moduleToast("social", "Saving social post drafts arrives with Module 10.")
+              }
+              className="hidden h-[34px] px-3.5 text-[12.5px] sm:inline-flex"
             >
               Save Draft
             </Button>
@@ -605,7 +610,7 @@ export function MarketingPostView() {
                   `Publishing to ${count} social ${accountWord.toLowerCase()} arrives with Module 10.`,
                 )
               }
-              className="h-[34px] px-4 text-[12.5px]"
+              className="h-[34px] px-3 text-[12px] sm:px-4 sm:text-[12.5px]"
             >
               <Send className="size-3.5" aria-hidden="true" />
               <span>
@@ -616,7 +621,7 @@ export function MarketingPostView() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
         <PostLeftColumn />
         <PostCenterColumn />
         <PostPreviewColumn />

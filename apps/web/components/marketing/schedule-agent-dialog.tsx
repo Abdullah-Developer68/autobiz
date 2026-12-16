@@ -109,8 +109,8 @@ export function ScheduleAgentDialog() {
           </button>
         </div>
 
-        <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-6 py-3.5">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-3.5 sm:px-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <span className="text-[11.5px] font-medium text-ab-gray">Agent</span>
               <SegmentedControl
@@ -225,7 +225,7 @@ export function ScheduleAgentDialog() {
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-medium text-ab-gray">Post time</span>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
                 aria-pressed={postTime === "ai_best"}
@@ -268,7 +268,7 @@ export function ScheduleAgentDialog() {
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-medium text-ab-gray">Channels</span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {SCHEDULE_CHANNELS.map((channel) => {
                 const selected = selectedChannels.includes(channel.id);
                 return (
@@ -358,7 +358,7 @@ export function ScheduleAgentDialog() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-ab-line bg-[#1e1e1e] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ab-line bg-[#1e1e1e] px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <div className="text-[13px] font-semibold leading-tight text-ab-ink">
               {totalPosts} {totalPosts === 1 ? "post" : "posts"} · {dateRange}

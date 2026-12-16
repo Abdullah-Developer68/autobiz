@@ -36,7 +36,7 @@ export function StudioToolRail() {
   return (
     <aside
       aria-label="Studio tools"
-      className="flex w-[72px] shrink-0 flex-col items-center gap-[6px] border-r border-ab-line bg-ab-bg py-3.5"
+      className="hidden w-[58px] shrink-0 flex-col items-center gap-[5px] border-r border-ab-line bg-ab-bg py-3 md:flex 2xl:w-[68px]"
     >
       {TOOLS.map(({ id, label, Icon }) => {
         const selected = activeTool === id;
@@ -47,13 +47,13 @@ export function StudioToolRail() {
             aria-pressed={selected}
             onClick={() => railToolSelected(id)}
             className={cn(
-              "flex w-[58px] flex-col items-center justify-center gap-1.5 rounded-[10px] py-[9px] text-[10px] leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+              "flex w-[48px] flex-col items-center justify-center gap-1.5 rounded-[10px] py-[8px] text-[9.5px] leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60 2xl:w-[56px] 2xl:text-[10px]",
               selected
                 ? "bg-ab-soft font-medium text-ab-ink"
                 : "text-ab-muted hover:bg-ab-soft/60 hover:text-ab-ink",
             )}
           >
-            <Icon className="size-[17px] stroke-[1.75]" aria-hidden="true" />
+            <Icon className="size-[16px] stroke-[1.75]" aria-hidden="true" />
             <span>{label}</span>
           </button>
         );

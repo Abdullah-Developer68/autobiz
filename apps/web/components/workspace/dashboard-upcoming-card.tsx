@@ -34,18 +34,18 @@ export function DashboardUpcomingCard() {
             key={row.id}
             className={
               index === 0
-                ? "flex w-full items-center gap-[12px] py-[10px]"
-                : "flex w-full items-center gap-[12px] border-t border-ab-line py-[10px]"
+                ? "flex w-full flex-wrap items-center gap-x-[12px] gap-y-1.5 py-[10px] sm:flex-nowrap"
+                : "flex w-full flex-wrap items-center gap-x-[12px] gap-y-1.5 border-t border-ab-line py-[10px] sm:flex-nowrap"
             }
           >
-            <span className="w-[150px] shrink-0 text-[12px] text-ab-muted">{row.when}</span>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ab-ink">
+            <span className="shrink-0 text-[12px] text-ab-muted sm:w-[150px]">{row.when}</span>
+            <span className="min-w-0 flex-1 basis-full truncate text-[13px] font-medium text-ab-ink sm:basis-auto">
               {row.title}
             </span>
-            <span className="hidden w-[130px] shrink-0 truncate text-[12px] text-ab-gray sm:block">
+            <span className="hidden w-[120px] shrink-0 truncate text-[12px] text-ab-gray md:block">
               {row.project}
             </span>
-            <span className="flex w-[56px] shrink-0 items-center">
+            <span className="flex w-[52px] shrink-0 items-center">
               <BrandIconRow brands={row.brands} size={16} />
             </span>
             <StatusPill label={row.status} tone={row.tone} />

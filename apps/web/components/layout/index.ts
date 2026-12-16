@@ -1,7 +1,6 @@
 export { AppShell } from "./app-shell";
 export { AppSidebar } from "./app-sidebar";
 export { Breadcrumb, type Crumb } from "./breadcrumb";
-export { ModeRail } from "./mode-rail";
 export { NewWorkspaceDialog } from "./new-workspace-dialog";
 export { PlaceholderPage } from "./placeholder-page";
 export { ProjectPickerPopover } from "./project-picker-popover";

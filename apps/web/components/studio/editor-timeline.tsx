@@ -120,7 +120,7 @@ export function EditorTimeline() {
           <span className="text-ab-muted">{formatTimecode(totalSec)}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 sm:flex">
           <button
             type="button"
             aria-label="Zoom out"
@@ -162,9 +162,9 @@ export function EditorTimeline() {
         </div>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 flex-col px-4 pb-3 pt-1">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-x-auto px-4 pb-3 pt-1">
         <div
-          className="relative flex h-full flex-col"
+          className="relative flex h-full min-w-[640px] flex-col"
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
             const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));

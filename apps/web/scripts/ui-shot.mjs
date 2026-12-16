@@ -1,5 +1,5 @@
-// Screenshots app routes at the design frame size (1440x960 @1.5x = 2160x1440 PNGs, like designs/exports).
-// Usage: node scripts/ui-shot.mjs <baseUrl> <outDir> <path...> [--sidebar=expanded|compact] [--wait=ms]
+// Screenshots app routes at the design frame size (default 1440x960 @1.5x = 2160x1440 PNGs).
+// Usage: node scripts/ui-shot.mjs <baseUrl> <outDir> <path...> [--viewport=1440x960] [--scale=1.5] [--wait=ms]
 // See scripts/README.md for running the app in mock mode next to the main dev server.
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -24,13 +24,15 @@ const [baseUrl, outDir, ...paths] = args.filter((a) => !a.startsWith("--"));
 
 if (!baseUrl || !outDir || paths.length === 0) {
   console.error(
-    "Usage: node scripts/ui-shot.mjs <baseUrl> <outDir> <path...> [--sidebar=expanded|compact] [--wait=ms]",
+    "Usage: node scripts/ui-shot.mjs <baseUrl> <outDir> <path...> [--viewport=1440x960] [--scale=1.5] [--wait=ms]",
   );
   process.exit(1);
 }
 
-const sidebar = flags.sidebar;
+const [vw, vh] = (flags.viewport ?? "1440x960").split("x").map(Number);
+const scale = Number(flags.scale ?? (vw === 1440 ? 1.5 : 1));
 const settleMs = Number(flags.wait ?? 600);
+const suffix = flags.viewport ? `.${flags.viewport}` : "";
 
 // "/w/crumb-co/p/123?thread=x" -> "w_crumb-co_p_123_thread-x.png"
 function fileNameFor(route) {
@@ -38,29 +40,16 @@ function fileNameFor(route) {
     .replace(/^\/+/, "")
     .replace(/[/?&=#]+/g, "_")
     .replace(/_+$/, "");
-  return `${slug || "root"}${sidebar ? `.${sidebar}` : ""}.png`;
+  return `${slug || "root"}${suffix}.png`;
 }
 
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({
-  viewport: { width: 1440, height: 960 },
-  deviceScaleFactor: 1.5,
+  viewport: { width: vw, height: vh },
+  deviceScaleFactor: scale,
   colorScheme: "dark",
 });
-
-// Seed the persisted layout store so a run can force the sidebar state
-if (sidebar) {
-  await context.addInitScript((state) => {
-    const key = "autobiz-layout";
-    const prev = JSON.parse(window.localStorage.getItem(key) ?? "null");
-    const next = {
-      state: { ...(prev?.state ?? {}), sidebarState: state },
-      version: prev?.version ?? 0,
-    };
-    window.localStorage.setItem(key, JSON.stringify(next));
-  }, sidebar);
-}
 
 const page = await context.newPage();
 let failed = 0;
@@ -74,8 +63,13 @@ for (const route of paths) {
     // Hide the Next dev-tools badge (bottom-left, over the account row)
     await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
     await page.waitForTimeout(settleMs);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
     await page.screenshot({ path: file });
-    console.log(`ok   ${route} -> ${file}`);
+    console.log(
+      `ok   ${route} -> ${file}${overflow > 0 ? ` [OVERFLOW +${overflow}px]` : ""}`,
+    );
   } catch (error) {
     failed += 1;
     console.error(`fail ${route}: ${error instanceof Error ? error.message : String(error)}`);

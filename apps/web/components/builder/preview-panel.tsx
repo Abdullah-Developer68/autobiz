@@ -13,6 +13,7 @@ import {
   Globe,
   Laptop,
   Layers,
+  Menu,
   MessageSquarePlus,
   Monitor,
   Rocket,
@@ -73,7 +74,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
     elementSelectToggled,
     deploySheetOpened,
   } = useBuilderActions();
-  const { builderPanelModeChanged } = useLayoutActions();
+  const { builderPanelModeChanged, sidebarOverlayOpened } = useLayoutActions();
   const { toastPushed } = useToastActions();
   const moduleToast = useModuleToast();
   const isSample = useIsSampleProject(projectId);
@@ -112,12 +113,21 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col bg-ab-stage">
       {/* 61px preview toolbar matching builder-main.html & ui_share.png */}
-      <div className="flex h-[61px] shrink-0 items-center gap-2.5 border-b border-ab-line bg-ab-bg px-4">
+      <div className="flex h-[61px] shrink-0 items-center gap-1.5 border-b border-ab-line bg-ab-bg px-2.5 sm:gap-2.5 sm:px-4">
+        <button
+          type="button"
+          onClick={sidebarOverlayOpened}
+          aria-label="Open navigation"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink lg:hidden"
+        >
+          <Menu className="size-4" aria-hidden="true" />
+        </button>
+
         <button
           type="button"
           aria-label="Collapse preview panel"
           onClick={() => builderPanelModeChanged("chat-only")}
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
+          className="hidden size-7 shrink-0 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink lg:inline-flex"
         >
           <ChevronsRight className="size-4" aria-hidden="true" />
         </button>
@@ -164,7 +174,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
         </div>
 
         {/* Back + Reload */}
-        <div className="flex items-center gap-0.5">
+        <div className="hidden items-center gap-0.5 sm:flex">
           <button
             type="button"
             aria-label="Back"
@@ -189,8 +199,8 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
         <div className="flex-1" />
 
         {/* Right tools: select-element + comment pill, device popover, share, green publish rocket */}
-        <div className="flex items-center gap-2">
-          <div className="inline-flex h-[32px] items-center rounded-full border border-ab-line bg-ab-surface p-0.5">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="hidden h-[32px] items-center rounded-full border border-ab-line bg-ab-surface p-0.5 sm:inline-flex">
             <button
               type="button"
               aria-label="Select element"

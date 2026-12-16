@@ -287,9 +287,8 @@ naming the module that will deliver them, and never fake a success.
 ### 12.1 Shell and navigation
 | Element | Design | Behaviour |
 |---|---|---|
-| Expanded sidebar (248 px) | `ui_collapsed`, `ui_expanded`, `ui_dashboard` | Mode switcher (Build / Video / Marketing) + collapse `«`, project picker ("Select a project"), workspace name, "All threads" with count, thread list with relative times, user card (avatar, name, e-mail, plan badge, workspace switcher menu). Real data: workspaces, projects, threads. |
-| Compact sidebar (mode rail) | `ui_builder`, `ui_fchover`, `ui_chatonly`, `ui_newchat` | When the sidebar is collapsed it becomes a floating pill: a single round mode button that expands vertically on hover (`ui_fchover`), or a horizontal pill (3 mode icons + `»`) inside the top bar of full-width pages (`ui_chatonly`). `»` re-opens the sidebar. State persisted in the layout store. |
-| Sidebar overlay | `ui_sidebar` | Opening the sidebar from the compact rail while the preview panel is open slides it over the page with a dimmed backdrop. |
+| Expanded sidebar (248 px) | `ui_collapsed`, `ui_expanded`, `ui_dashboard` | Always docked on desktop (`lg+`). Mode switcher (Build / Video / Marketing), project picker ("Select a project"), workspace name, "All threads" with count, thread list with relative times, user card (avatar, name, e-mail, plan badge, workspace switcher menu). Real data: workspaces, projects, threads. |
+| Responsive sidebar drawer | `ui_sidebar` | On tablet and mobile (`< lg`), a top-bar menu button opens the expanded sidebar as a slide-over drawer with a dimmed backdrop and close button. No compact sidebar / floating mode rail is used. |
 | Project picker | `ui_picker` | Search, project list with industry icon + type, check on current, "Create new project". Real data. |
 | Thread outline | `ui_navtop` | Tick marks on the left edge of the chat, one per exchange; hover shows a tooltip with the prompt and the reply start; click scrolls to it. |
 

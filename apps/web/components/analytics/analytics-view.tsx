@@ -43,7 +43,7 @@ export function AnalyticsView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ab-bg">
       <TopBar
-        className="px-6"
+        className="px-3 sm:px-6"
         left={
           <Breadcrumb
             items={[
@@ -72,12 +72,12 @@ export function AnalyticsView() {
               value={range}
               onValueChange={rangeSelected}
               options={ANALYTICS_RANGES}
-              itemClassName="px-3 text-[12px]"
+              itemClassName="px-2 sm:px-3 text-[12px]"
             />
             <Button
               variant="outline"
               size="sm"
-              className="h-[34px] border-ab-ring bg-ab-surface px-3.5 text-[12px] font-medium hover:bg-ab-raised"
+              className="h-[34px] border-ab-ring bg-ab-surface px-2.5 text-[12px] font-medium hover:bg-ab-raised sm:px-3.5"
               onClick={() =>
                 toastPushed({
                   title: "Arrives with Module 8 (Analytics export)",
@@ -86,7 +86,7 @@ export function AnalyticsView() {
               }
             >
               <Download className="size-3.5" aria-hidden="true" />
-              Export
+              <span className="hidden sm:inline">Export</span>
             </Button>
             <IconButton
               label="Enter presentation mode"
@@ -101,7 +101,7 @@ export function AnalyticsView() {
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-[18px]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-[18px] sm:px-6">
         <p className="mb-[14px] flex items-center gap-2 text-[12px] text-ab-gray">
           <Lock className="size-3.5 shrink-0 text-ab-gray" aria-hidden="true" />
           <span>

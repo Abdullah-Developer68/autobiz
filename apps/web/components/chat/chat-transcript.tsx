@@ -105,7 +105,7 @@ function ThreadOutline({
       aria-label="Thread outline"
       onMouseLeave={() => setHovered(null)}
       className={cn(
-        "absolute top-1/2 z-10 flex w-6 -translate-y-1/2 flex-col gap-1.5 py-1",
+        "absolute top-1/2 z-10 hidden w-6 -translate-y-1/2 flex-col gap-1.5 py-1 sm:flex",
         layout === "full" ? "left-4" : "left-2.5",
       )}
     >
@@ -251,7 +251,7 @@ export function ChatTranscript({ layout }: { layout: "full" | "split" }) {
         <div
           className={cn(
             "flex w-full flex-col gap-4 py-[18px]",
-            layout === "full" ? "mx-auto max-w-[808px] px-4" : "pl-9 pr-[18px]",
+            layout === "full" ? "mx-auto max-w-[808px] px-4" : "px-4 sm:pl-9 sm:pr-[18px]",
           )}
         >
           {isLoading ? (

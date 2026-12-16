@@ -174,7 +174,7 @@ export function SignUpForm() {
 
   return (
     <div className="flex min-h-screen w-full bg-ab-bg">
-      <div className="flex min-h-screen w-full shrink-0 flex-col justify-between bg-ab-bg px-6 py-[40px] sm:px-[84px] lg:w-[640px]">
+      <div className="flex min-h-screen w-full shrink-0 flex-col justify-between bg-ab-bg px-6 py-[40px] sm:px-[84px] lg:w-[560px] xl:w-[640px]">
         <div className="h-px w-full shrink-0" aria-hidden="true" />
 
         <main className="flex w-full flex-col gap-[20px]">

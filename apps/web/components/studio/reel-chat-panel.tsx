@@ -132,10 +132,16 @@ export function ReelChatPanel() {
   };
 
   return (
-    <aside
-      aria-label="Reel AI video director"
-      className="flex w-[340px] shrink-0 flex-col border-l border-ab-line bg-ab-bg"
-    >
+    <>
+      <div
+        aria-hidden="true"
+        onClick={reelPanelClosed}
+        className="fixed inset-0 z-30 bg-ab-scrim xl:hidden"
+      />
+      <aside
+        aria-label="Reel AI video director"
+        className="fixed inset-y-0 right-0 z-40 flex w-[min(320px,100vw)] shrink-0 flex-col border-l border-ab-line bg-ab-bg shadow-[-12px_0_40px_#00000099] xl:static xl:z-auto xl:w-[306px] xl:shadow-none 2xl:w-[336px]"
+      >
       <header className="flex h-[56px] shrink-0 items-center justify-between border-b border-ab-line px-4">
         <div className="flex items-center gap-2.5">
           <MascotAvatar mascot="reel" size={28} className="bg-white/95 object-cover" />
@@ -194,7 +200,7 @@ export function ReelChatPanel() {
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center gap-1.5">
+                <div className="mt-3 flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -204,7 +210,7 @@ export function ReelChatPanel() {
                         viewModeChanged("editor");
                       }
                     }}
-                    className="inline-flex h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-soft px-2.5 text-[11px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
+                    className="inline-flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-soft px-2 text-[10.5px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
                   >
                     <Undo2 className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
                     <span>{message.resultCard.primaryAction === "undo" ? "Undo" : "Edit"}</span>
@@ -214,7 +220,7 @@ export function ReelChatPanel() {
                     onClick={() =>
                       moduleToast("video", "AI clip regeneration arrives with Module 9.")
                     }
-                    className="inline-flex h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-soft px-2.5 text-[11px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
+                    className="inline-flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-soft px-2 text-[10.5px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
                   >
                     <RefreshCw className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
                     <span>Regenerate</span>
@@ -224,7 +230,7 @@ export function ReelChatPanel() {
                     onClick={() =>
                       moduleToast("video", "Multi-take AI variations arrive with Module 9.")
                     }
-                    className="inline-flex h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-soft px-2.5 text-[11px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
+                    className="inline-flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-ab-line bg-ab-soft px-2 text-[10.5px] font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
                   >
                     <Layers className="size-3 shrink-0 text-ab-muted" aria-hidden="true" />
                     <span>More takes</span>
@@ -356,5 +362,6 @@ export function ReelChatPanel() {
         </form>
       </div>
     </aside>
+    </>
   );
 }

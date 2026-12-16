@@ -289,15 +289,15 @@ export function NewProjectDialog() {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-[12.5px] text-ab-gray">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 sm:flex-nowrap">
+              <span className="text-[12px] text-ab-gray">
                 You can change all of this later in chat.
               </span>
-              <div className="flex shrink-0 items-center gap-2.5">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={newProjectDialogClosed}
-                  className="inline-flex h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-ab-line bg-transparent px-5 text-[14px] font-medium text-ab-ink transition-colors hover:bg-ab-soft"
+                  className="inline-flex h-[38px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-ab-line bg-transparent px-4 text-[13.5px] font-medium text-ab-ink transition-colors hover:bg-ab-soft"
                 >
                   Cancel
                 </button>
@@ -305,7 +305,7 @@ export function NewProjectDialog() {
                   type="submit"
                   aria-label="Create project"
                   disabled={createProject.isPending || !canEdit}
-                  className="inline-flex h-[40px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ab-accent px-5 text-[14px] font-semibold text-[#111111] transition-colors hover:bg-ab-accent/90 disabled:opacity-50"
+                  className="inline-flex h-[38px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ab-accent px-4 text-[13.5px] font-semibold text-[#111111] transition-colors hover:bg-ab-accent/90 disabled:opacity-50"
                 >
                   {createProject.isPending ? (
                     <>

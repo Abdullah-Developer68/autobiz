@@ -139,7 +139,7 @@ export function SettingsRightRail() {
   });
 
   return (
-    <aside className="flex w-full shrink-0 flex-col gap-[16px] xl:w-[320px]">
+    <aside className="flex w-full shrink-0 flex-col gap-[16px] xl:w-[272px] 2xl:w-[300px]">
       <div className="flex w-full flex-col gap-[10px] rounded-[14px] border border-ab-line bg-ab-surface p-[14px]">
         <div className="flex w-full items-center justify-between gap-[10px]">
           <h2 className="text-[14px] font-semibold text-ab-ink">Members &amp; roles</h2>

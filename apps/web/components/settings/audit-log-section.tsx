@@ -169,15 +169,15 @@ export function AuditLogSection() {
           {logs.map((log) => (
             <div
               key={log.id}
-              className="flex w-full items-center gap-[10px] border-t border-ab-line py-[9px]"
+              className="flex w-full flex-wrap items-center gap-x-[10px] gap-y-1 border-t border-ab-line py-[9px] sm:flex-nowrap"
             >
-              <span className="w-[110px] shrink-0 whitespace-nowrap text-[12px] text-ab-gray">
+              <span className="shrink-0 whitespace-nowrap text-[12px] text-ab-gray sm:w-[96px]">
                 {formatAuditTime(log.timestamp)}
               </span>
-              <span className="w-[100px] shrink-0 truncate text-[12px] font-medium text-ab-ink">
+              <span className="shrink-0 truncate text-[12px] font-medium text-ab-ink sm:w-[88px]">
                 {resolveActorLabel(log, members, user?.id, user?.name)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[12px] text-ab-body">
+              <span className="min-w-0 flex-1 basis-full truncate text-[12px] text-ab-body sm:basis-auto">
                 {describeAuditEvent(log)}
               </span>
             </div>

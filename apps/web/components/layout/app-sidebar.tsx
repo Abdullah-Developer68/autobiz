@@ -1,9 +1,9 @@
-// Expanded sidebar (248px, ui_collapsed / ui_expanded / ui_dashboard): mode switcher, project picker,
-// thread list of the current project and the account card.
+// Expanded sidebar (248px): mode switcher, project picker, thread list of the current project,
+// and the workspace/account card. Docked on desktop (lg+) and slide-over drawer on mobile/tablet.
 "use client";
 
 import { useProjects, useThreads } from "@autobiz/api-client";
-import { ChevronsLeft, MessagesSquare } from "lucide-react";
+import { MessagesSquare, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { formatShortRelative } from "@/lib/format";
@@ -11,7 +11,7 @@ import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { useAppMode } from "@/lib/use-app-mode";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useChatActions } from "@/stores/chat";
-import { useLastProjectId, useLayoutActions, useSidebarOverlayOpen } from "@/stores/layout";
+import { useLastProjectId, useLayoutActions } from "@/stores/layout";
 import { useActiveProjectId } from "@/stores/project";
 import { MODE_META, MODE_ORDER } from "./mode-icons";
 import { ProjectPickerPopover } from "./project-picker-popover";
@@ -137,9 +137,14 @@ function ThreadList() {
   );
 }
 
-export function AppSidebar({ variant = "docked" }: { variant?: "docked" | "overlay" }) {
-  const { sidebarCollapsed, sidebarOverlayClosed } = useLayoutActions();
-  const overlayOpen = useSidebarOverlayOpen();
+export function AppSidebar({
+  variant = "docked",
+  className,
+}: {
+  variant?: "docked" | "overlay";
+  className?: string;
+}) {
+  const { sidebarOverlayClosed } = useLayoutActions();
 
   return (
     <aside
@@ -147,18 +152,21 @@ export function AppSidebar({ variant = "docked" }: { variant?: "docked" | "overl
       className={cn(
         "flex h-full w-[248px] shrink-0 flex-col gap-2.5 border-r border-ab-line bg-ab-bg px-3 py-3.5",
         variant === "overlay" && "shadow-[12px_0_40px_#00000099]",
+        className,
       )}
     >
       <div className="flex w-full items-center gap-1.5">
         <ModeSwitcher />
-        <button
-          type="button"
-          onClick={variant === "overlay" || overlayOpen ? sidebarOverlayClosed : sidebarCollapsed}
-          aria-label="Collapse sidebar"
-          className="flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-muted transition-colors outline-none hover:bg-ab-soft hover:text-ab-ink focus-visible:ring-2 focus-visible:ring-ab-blue/60"
-        >
-          <ChevronsLeft className="size-4" aria-hidden="true" />
-        </button>
+        {variant === "overlay" && (
+          <button
+            type="button"
+            onClick={sidebarOverlayClosed}
+            aria-label="Close navigation"
+            className="flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-muted transition-colors outline-none hover:bg-ab-soft hover:text-ab-ink focus-visible:ring-2 focus-visible:ring-ab-blue/60"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <ProjectPickerPopover />

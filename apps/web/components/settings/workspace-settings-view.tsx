@@ -63,7 +63,6 @@ export function WorkspaceSettingsView() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-ab-bg">
       <TopBar
-        rail="floating"
         left={
           <Breadcrumb
             items={[
@@ -89,10 +88,10 @@ export function WorkspaceSettingsView() {
       />
 
       <div className="flex-1 overflow-y-auto">
-        <div className="flex w-full flex-col gap-[20px] px-[24px] py-[20px] lg:flex-row lg:items-start">
+        <div className="flex w-full flex-col gap-[16px] px-4 py-4 sm:px-[20px] sm:py-[20px] lg:flex-row lg:items-start">
           <nav
             aria-label="Settings sections"
-            className="flex shrink-0 gap-[2px] overflow-x-auto lg:w-[190px] lg:flex-col"
+            className="flex shrink-0 gap-[2px] overflow-x-auto pb-1 lg:w-[168px] lg:flex-col lg:pb-0"
           >
             {NAV_ITEMS.map(({ id, label, Icon }) => {
               const active = activeSection === id;
