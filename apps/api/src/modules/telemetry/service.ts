@@ -62,13 +62,18 @@ function isAnonymous(distinctId: string | undefined): boolean {
 // Shape @posthog/ai needs to wrap an AI SDK model (LanguageModel V2/V3).
 type TraceableModel = Parameters<typeof withTracing>[0];
 
+// @posthog/ai/vercel withTracing only supports AI SDK v5/v6 models (specificationVersion v2/v3).
+// AI SDK v7 models use specificationVersion "v4" and would make withTracing throw.
+const TRACEABLE_SPEC_VERSIONS = new Set(["v2", "v3"]);
+
 function isTraceableModel(model: unknown): model is TraceableModel {
+  if (typeof model !== "object" || model === null) return false;
+  const candidate = model as Record<string, unknown>;
   return (
-    typeof model === "object" &&
-    model !== null &&
-    "doGenerate" in model &&
-    "doStream" in model &&
-    "specificationVersion" in model
+    typeof candidate.doGenerate === "function" &&
+    typeof candidate.doStream === "function" &&
+    typeof candidate.specificationVersion === "string" &&
+    TRACEABLE_SPEC_VERSIONS.has(candidate.specificationVersion)
   );
 }
 
@@ -140,17 +145,23 @@ export const telemetryService = {
   },
 
   // Wraps a Vercel AI SDK model so its calls are traced in PostHog LLM analytics.
+  // Models from unsupported SDK majors are passed through unwrapped so AI calls still work.
   wrapAiSdkModel<T>(model: T, ctx: LlmTraceContext): T {
     const posthog = getClient();
     if (!posthog || !isTraceableModel(model)) return model;
     const groups = groupsFor(ctx.workspaceId);
-    return withTracing(model, posthog, {
-      ...(isAnonymous(ctx.distinctId) ? {} : { posthogDistinctId: ctx.distinctId }),
-      posthogTraceId: ctx.traceId,
-      posthogProperties: { ...ctx.properties, source: "api" },
-      posthogPrivacyMode: isAnonymous(ctx.distinctId),
-      ...(groups ? { posthogGroups: groups } : {}),
-    }) as T;
+    try {
+      return withTracing(model, posthog, {
+        ...(isAnonymous(ctx.distinctId) ? {} : { posthogDistinctId: ctx.distinctId }),
+        posthogTraceId: ctx.traceId,
+        posthogProperties: { ...ctx.properties, source: "api" },
+        posthogPrivacyMode: isAnonymous(ctx.distinctId),
+        ...(groups ? { posthogGroups: groups } : {}),
+      }) as T;
+    } catch (err) {
+      logger.warn({ err }, "PostHog model tracing unavailable; using unwrapped model");
+      return model;
+    }
   },
 
   // Flush queued events before the process exits.

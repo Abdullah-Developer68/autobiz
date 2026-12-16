@@ -149,6 +149,19 @@ describe("telemetryService when enabled", () => {
     expect(handler?.distinctId).toBeUndefined();
   });
 
+  it("passes through AI SDK v7 models instead of failing in PostHog withTracing", () => {
+    enable();
+    const model = {
+      specificationVersion: "v4",
+      doGenerate: vi.fn(),
+      doStream: vi.fn(),
+    };
+
+    expect(
+      telemetryService.wrapAiSdkModel(model, { distinctId: "u1", traceId: "t-v7" }),
+    ).toBe(model);
+  });
+
   it("flushes the client on shutdown", async () => {
     enable();
     telemetryService.track("user_signed_up", { distinctId: "u1" });

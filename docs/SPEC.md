@@ -231,7 +231,9 @@ session cookies, no secrets in logs.
   `user_signed_up`, `workspace_created`, `project_created`, `prompt_submitted`,
   `blueprint_generated`, `blueprint_approved`, `agent_run_failed`.
 - LLM analytics: `@posthog/ai` LangChain callback handler + AI SDK tracing → `$ai_generation`
-  events (model, tokens, latency, cost).
+  events (model, tokens, latency, cost). `@posthog/ai/vercel` `withTracing` supports AI SDK
+  v5/v6 models only; AI SDK v7 models (`specificationVersion: "v4"`) are passed through
+  unwrapped so the streaming reply still works while LLM tracing is unavailable for it.
 - Funnel (FR13.2): `user_signed_up → prompt_submitted → blueprint_generated → blueprint_approved`;
   a pure `calculateFunnel()` util is unit-tested (ATC-08).
 - PII: never send prompt text to PostHog for anonymous users; mask emails in error events.

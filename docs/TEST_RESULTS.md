@@ -8,7 +8,7 @@ Environment: Node.js 26.15, pnpm 12.21, Supabase PostgreSQL 17.12 (pgvector 0.8.
 
 | Suite | Result |
 |---|---|
-| Vitest (apps/api) | 9 files, **40 / 40 passed** |
+| Vitest (apps/api) | 9 files, **41 / 41 passed** |
 | Playwright e2e (Chromium, real API + real OpenRouter model) | **3 / 3 passed** (2.2 min) |
 | Lint, typecheck, production build (all 8 workspaces) | passed |
 
@@ -26,7 +26,7 @@ Environment: Node.js 26.15, pnpm 12.21, Supabase PostgreSQL 17.12 (pgvector 0.8.
 | — | SSE replay after `Last-Event-ID` returns only newer events | Vitest + Supertest | Passed |
 | — | QStash raw-body signature verified; duplicate deliveries are idempotent | Vitest + Supertest | Passed |
 | — | Sign-up consent (users row + `consent.accepted` audit entry), personal workspace, account locked for 15 min after 5 failed sign-ins (HTTP 429), counter cleared by a successful sign-in | Vitest + Supertest | Passed (4 tests) |
-| — | Telemetry facade no-op when disabled, emails masked, LLM privacy mode for anonymous calls; 5xx errors captured, 4xx not | Vitest | Passed (9 tests) |
+| — | Telemetry facade no-op when disabled, emails masked, LLM privacy mode for anonymous calls, AI SDK v7 models passed through unwrapped (no `withTracing` crash); 5xx errors captured, 4xx not | Vitest | Passed (10 tests) |
 
 ## Live model smoke run
 
