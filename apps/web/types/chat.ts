@@ -1,4 +1,4 @@
-// Web-only chat timeline types shared by chat store and builder components.
+// Web-only chat types shared by the chat store, the sample transcript and the chat components.
 import type { AgentStep } from "@autobiz/types";
 
 export type RunStepStatus = "pending" | "started" | "retrying" | "completed";
@@ -12,11 +12,61 @@ export type RunStepProgress = {
   durationMs?: number;
 };
 
+// Human titles for the LangGraph steps, in run order (rows of the progress card)
 export const AGENT_STEP_ORDER: ReadonlyArray<{ step: AgentStep; label: string }> = [
-  { step: "understand_request", label: "Understanding request" },
-  { step: "retrieve_examples", label: "Retrieving examples" },
-  { step: "generate_blueprint", label: "Generating blueprint" },
-  { step: "validate", label: "Validating schema" },
-  { step: "persist_blueprint", label: "Saving blueprint" },
-  { step: "reply", label: "Replying" },
+  { step: "understand_request", label: "Understand your request" },
+  { step: "retrieve_examples", label: "Find similar apps" },
+  { step: "generate_blueprint", label: "Draft pages, data and roles" },
+  { step: "validate", label: "Check the blueprint" },
+  { step: "persist_blueprint", label: "Save a new version" },
+  { step: "reply", label: "Write a summary" },
 ];
+
+// Icons the chat can show on tool-step lines and suggestion chips
+export type ChatIconName =
+  | "search"
+  | "branch"
+  | "file"
+  | "check"
+  | "alarm"
+  | "bell"
+  | "store"
+  | "calendar"
+  | "megaphone"
+  | "sparkles";
+
+// One collapsible activity line under the assistant header ("Read menu-prices.csv  24 items")
+export type ToolStepLine = {
+  id: string;
+  icon: ChatIconName;
+  label: string;
+  // Short mono detail next to the label
+  detail?: string;
+  // Lines shown when the row is expanded
+  more?: ReadonlyArray<string>;
+};
+
+// One row of a progress card ("Building your app", "First, a little about what you want")
+export type ProgressRow = {
+  id: string;
+  label: string;
+  state: "done" | "current" | "retrying" | "queued";
+  // Done: duration ("4s") or answer ("Taking orders by phone")
+  meta?: string;
+};
+
+export type ProgressCardKind = "build" | "questions";
+
+export type SuggestionChip = { label: string; icon: ChatIconName; prompt: string };
+
+export type FixLine = { label: string; state: "done" | "running" };
+
+// Extra blocks the sample transcript adds to fixture messages (mock mode only)
+export type SampleMessageExtras = {
+  attachments?: ReadonlyArray<string>;
+  workingSeconds?: number;
+  toolSteps?: ReadonlyArray<ToolStepLine>;
+  progress?: { kind: ProgressCardKind; title: string; rows: ReadonlyArray<ProgressRow> };
+  fix?: { title: string; attempt: number; maxAttempts: number; lines: ReadonlyArray<FixLine> };
+  suggestions?: ReadonlyArray<SuggestionChip>;
+};

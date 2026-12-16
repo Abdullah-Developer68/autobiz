@@ -13,6 +13,7 @@ import {
   type WorkspaceInvitation,
   type WorkspaceMember,
 } from "@autobiz/schemas";
+import { SAMPLE_MESSAGE_IDS, SAMPLE_PROJECT_ID, SAMPLE_THREAD_ID } from "@/lib/sample/builder";
 
 export const MOCK_IDS = {
   userAmina: "11111111-1111-4111-8111-111111111111",
@@ -20,7 +21,7 @@ export const MOCK_IDS = {
   userJon: "11111111-1111-4111-8111-111111111113",
   wsCrumb: "22222222-2222-4222-8222-222222222221",
   wsStudio: "22222222-2222-4222-8222-222222222222",
-  projCrumb: "33333333-3333-4333-8333-333333333331",
+  projCrumb: SAMPLE_PROJECT_ID,
   projFlorist: "33333333-3333-4333-8333-333333333332",
   projYoga: "33333333-3333-4333-8333-333333333333",
   projCoffee: "33333333-3333-4333-8333-333333333334",
@@ -33,7 +34,7 @@ export const MOCK_IDS = {
   bpYogaV1: "44444444-4444-4444-8444-444444444445",
   bpDentalV1: "44444444-4444-4444-8444-444444444446",
   bpGroomingV1: "44444444-4444-4444-8444-444444444447",
-  threadCrumbMain: "55555555-5555-4555-8555-555555555551",
+  threadCrumbMain: SAMPLE_THREAD_ID,
   threadCrumbPickup: "55555555-5555-4555-8555-555555555552",
   threadFloristMain: "55555555-5555-4555-8555-555555555553",
   threadCrumbSms: "55555555-5555-4555-8555-555555555554",
@@ -45,6 +46,14 @@ const now = Date.now();
 const minsAgo = (m: number) => new Date(now - m * 60_000).toISOString();
 const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
 const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+// "Today, 9:12 AM" as in the builder designs (15 minutes ago when it is still earlier than that)
+const todayAt912 = (() => {
+  const d = new Date(now);
+  d.setHours(9, 12, 0, 0);
+  return d.getTime() < now ? d.toISOString() : minsAgo(15);
+})();
+const after = (iso: string, seconds: number) =>
+  new Date(new Date(iso).getTime() + seconds * 1000).toISOString();
 
 export const INITIAL_USER: User = {
   id: MOCK_IDS.userAmina,
@@ -79,9 +88,9 @@ export const INITIAL_WORKSPACES: MeWorkspace[] = [
 
 const CRUMB_BLUEPRINT_V3: Blueprint = BlueprintSchema.parse({
   appName: "Crumb & Co.",
-  summary:
-    "Online bakery storefront with Holiday Box pre-orders, morning pickup time slots, and a kitchen order & oven timer dashboard.",
-  targetUsers: ["Neighborhood shoppers", "Bakery kitchen staff", "Store owner"],
+  summary: "Online store with pre-orders, pickup slots and an order dashboard",
+  // One line per role, in role order (shown next to each role in the blueprint view)
+  targetUsers: ["Amina · full access", "Kitchen team · 2 people", "Signed-in shoppers"],
   stack: {
     frontend: "Next.js",
     backend: "Convex",
@@ -143,24 +152,24 @@ const CRUMB_BLUEPRINT_V3: Blueprint = BlueprintSchema.parse({
       table: "Order",
       fields: [
         { name: "id", type: "id", required: true, unique: true },
-        { name: "customerId", type: "id", required: true },
+        { name: "customer", type: "id", required: true },
         { name: "items", type: "json", required: true },
-        { name: "totalCents", type: "number", required: true },
-        { name: "pickupSlotId", type: "id", required: true },
+        { name: "total", type: "number", required: true },
+        { name: "pickupSlot", type: "id", required: true },
         { name: "status", type: "enum", required: true },
       ],
-      relations: ["Order.customerId -> Customer.id", "Order.pickupSlotId -> PickupSlot.id"],
+      relations: ["Order.customer -> Customer.id", "Order.pickupSlot -> PickupSlot.id"],
     },
     {
       table: "Product",
       fields: [
         { name: "id", type: "id", required: true, unique: true },
         { name: "name", type: "string", required: true },
-        { name: "priceCents", type: "number", required: true },
+        { name: "price", type: "number", required: true },
         { name: "stock", type: "number", required: true },
         { name: "category", type: "string", required: true },
       ],
-      relations: ["OvenBatch.productId -> Product.id"],
+      relations: ["OvenBatch.product -> Product.id"],
     },
     {
       table: "Customer",
@@ -186,25 +195,25 @@ const CRUMB_BLUEPRINT_V3: Blueprint = BlueprintSchema.parse({
       table: "OvenBatch",
       fields: [
         { name: "id", type: "id", required: true, unique: true },
-        { name: "productId", type: "id", required: true },
+        { name: "product", type: "id", required: true },
         { name: "startedAt", type: "timestamp", required: true },
         { name: "readyAt", type: "timestamp", required: true },
       ],
-      relations: ["OvenBatch.productId -> Product.id"],
+      relations: ["OvenBatch.product -> Product.id"],
     },
   ],
   roles: [
     {
       name: "Owner",
-      permissions: ["All pages", "Edit menu & pricing", "Issue refunds", "Manage pickup capacity"],
+      permissions: ["All pages", "edit menu", "refunds"],
     },
     {
       name: "Staff",
-      permissions: ["View live orders", "Update oven board", "Mark orders ready for pickup"],
+      permissions: ["Orders", "oven board", "mark ready"],
     },
     {
       name: "Customer",
-      permissions: ["Browse menu", "Pre-order boxes", "Select pickup slot", "View own orders"],
+      permissions: ["Pre-order", "checkout", "own orders"],
     },
   ],
   features: [
@@ -245,7 +254,17 @@ const CRUMB_BLUEPRINT_V2: Blueprint = BlueprintSchema.parse({
   pages: CRUMB_BLUEPRINT_V3.pages.filter(
     (p) => p.route !== "/holiday-box" && p.route !== "/admin/oven",
   ),
-  dataModel: CRUMB_BLUEPRINT_V3.dataModel.filter((t) => t.table !== "OvenBatch"),
+  // In v2 an order could still be placed without a pickup slot
+  dataModel: CRUMB_BLUEPRINT_V3.dataModel
+    .filter((t) => t.table !== "OvenBatch")
+    .map((t) =>
+      t.table === "Order"
+        ? {
+            ...t,
+            fields: t.fields.map((f) => (f.name === "pickupSlot" ? { ...f, required: false } : f)),
+          }
+        : t,
+    ),
 });
 
 const CRUMB_BLUEPRINT_V1: Blueprint = BlueprintSchema.parse({
@@ -519,25 +538,68 @@ export const INITIAL_THREADS: ChatThread[] = [
   },
 ];
 
+const M = SAMPLE_MESSAGE_IDS;
+
+// Sample transcript of the Crumb & Co. dashboard thread: five exchanges, the live build last.
+// lib/sample/builder.ts adds the tool steps, cards and chips for these message ids.
+const crumbMainMessage = (
+  id: string,
+  role: ChatMessage["role"],
+  content: string,
+  createdAt: string,
+): ChatMessage => ({ id, threadId: MOCK_IDS.threadCrumbMain, role, content, runId: null, createdAt });
+
 export const INITIAL_MESSAGES: ChatMessage[] = [
-  {
-    id: "66666666-6666-4666-8666-666666666661",
-    threadId: MOCK_IDS.threadCrumbMain,
-    role: "user",
-    content:
-      "Build an order dashboard and storefront for my bakery, Crumb & Co. Include Holiday Box pre-orders, morning pickup slots, and an oven timer board for today's bakes.",
-    runId: null,
-    createdAt: minsAgo(15),
-  },
-  {
-    id: "66666666-6666-4666-8666-666666666662",
-    threadId: MOCK_IDS.threadCrumbMain,
-    role: "assistant",
-    content:
-      "I turned your requirements into Blueprint v3: 7 pages (including /holiday-box and protected /admin/orders & /admin/oven views), 5 Convex data tables, and 3 Clerk roles (Owner, Staff, Customer). Review the blueprint on the right and approve it when you're ready.",
-    runId: null,
-    createdAt: minsAgo(10),
-  },
+  crumbMainMessage(
+    M.questionsPrompt,
+    "user",
+    "I want an online store for Crumb & Co. so people can pre-order our Holiday Box.",
+    daysAgo(3),
+  ),
+  crumbMainMessage(
+    M.questionsReply,
+    "assistant",
+    "Happy to help. Before I build anything, tell me a bit about Crumb & Co. and what you hope this will change for you.",
+    after(daysAgo(3), 8),
+  ),
+  crumbMainMessage(
+    M.planPrompt,
+    "user",
+    "Phone orders eat my mornings. It's me and two staff, and I want pickup slots so the 7am line goes away.",
+    after(daysAgo(3), 600),
+  ),
+  crumbMainMessage(
+    M.planReply,
+    "assistant",
+    "I turned your answers into a plan: 7 pages, 5 data tables and 3 roles. Have a look on the right. Nothing gets built until you approve it.",
+    after(daysAgo(3), 640),
+  ),
+  crumbMainMessage(M.fixPrompt, "user", "Add pickup times to the checkout page", daysAgo(1)),
+  crumbMainMessage(
+    M.fixReply,
+    "assistant",
+    "I hit a build error after adding pickup times, so I'm fixing it in the background. You don't need to do anything. I'll stop after 3 tries and roll back if it doesn't work.",
+    after(daysAgo(1), 20),
+  ),
+  crumbMainMessage(M.mobilePrompt, "user", "Make it work on phones too.", hoursAgo(20)),
+  crumbMainMessage(
+    M.mobileReply,
+    "assistant",
+    "Your mobile layout is ready: a sticky Order button, larger tap targets and a single-column menu. Rotate the phone to check landscape.",
+    after(hoursAgo(20), 30),
+  ),
+  crumbMainMessage(
+    M.dashboardPrompt,
+    "user",
+    "Build an order dashboard for my bakery, Crumb & Co. Show today's orders, revenue and what's left in the oven. Keep it red and white.",
+    todayAt912,
+  ),
+  crumbMainMessage(
+    M.dashboardReply,
+    "assistant",
+    "On it. I'm building a single-page dashboard with an order queue, today's totals and an oven timer board, priced from your CSV.",
+    after(todayAt912, 3),
+  ),
   {
     id: "66666666-6666-4666-8666-666666666663",
     threadId: MOCK_IDS.threadCrumbPickup,

@@ -1,4 +1,4 @@
-// Chat and live agent run domain store (thread selection, composer, SSE step timeline, tokens).
+// Chat and live agent run domain store (thread selection, composer, SSE progress steps, tokens).
 import type { StepEventPayload } from "@autobiz/types";
 import { create } from "zustand";
 import { AGENT_STEP_ORDER, type RunStepProgress } from "@/types/chat";
@@ -26,6 +26,8 @@ type ChatActions = {
   newThreadStarted: () => void;
   composerInputChanged: (value: string) => void;
   promptSuggestionPicked: (prompt: string) => void;
+  // Puts a saved draft back in an empty composer (sample thread draft in mock mode)
+  draftRestored: (value: string) => void;
   initialPromptQueued: (projectId: string, prompt: string) => void;
   initialPromptConsumed: () => void;
   runStarted: (runId: string, threadId: string, prompt: string) => void;
@@ -47,6 +49,10 @@ type ChatState = {
   optimisticUserMessage: OptimisticMessage | null;
   runError: RunErrorState | null;
   lastPrompt: string | null;
+  // Last run of this thread: its progress card stays on the reply that carries its runId
+  lastRunId: string | null;
+  runStartedAt: number | null;
+  runFinishedAt: number | null;
   actions: ChatActions;
 };
 
@@ -69,6 +75,9 @@ const useChatStore = create<ChatState>((set) => ({
   optimisticUserMessage: null,
   runError: null,
   lastPrompt: null,
+  lastRunId: null,
+  runStartedAt: null,
+  runFinishedAt: null,
   actions: {
     projectChatReset: () =>
       set({
@@ -81,29 +90,45 @@ const useChatStore = create<ChatState>((set) => ({
         optimisticUserMessage: null,
         runError: null,
         lastPrompt: null,
+        lastRunId: null,
+        runStartedAt: null,
+        runFinishedAt: null,
       }),
     threadSelected: (threadId) =>
-      set({
-        activeThreadId: threadId,
-        activeRunId: null,
-        runStatus: "idle",
-        steps: [],
-        streamingReply: "",
-        optimisticUserMessage: null,
-        runError: null,
-      }),
+      set((state) =>
+        state.activeThreadId === threadId
+          ? state
+          : {
+              activeThreadId: threadId,
+              activeRunId: null,
+              runStatus: "idle",
+              steps: [],
+              streamingReply: "",
+              optimisticUserMessage: null,
+              runError: null,
+              lastRunId: null,
+              runStartedAt: null,
+              runFinishedAt: null,
+            },
+      ),
     newThreadStarted: () =>
       set({
         activeThreadId: null,
+        composerValue: "",
         activeRunId: null,
         runStatus: "idle",
         steps: [],
         streamingReply: "",
         optimisticUserMessage: null,
         runError: null,
+        lastRunId: null,
+        runStartedAt: null,
+        runFinishedAt: null,
       }),
     composerInputChanged: (value) => set({ composerValue: value }),
     promptSuggestionPicked: (prompt) => set({ composerValue: prompt }),
+    draftRestored: (value) =>
+      set((state) => (state.composerValue ? state : { composerValue: value })),
     initialPromptQueued: (projectId, prompt) =>
       set({ pendingInitialPrompt: { projectId, prompt } }),
     initialPromptConsumed: () => set({ pendingInitialPrompt: null }),
@@ -122,6 +147,9 @@ const useChatStore = create<ChatState>((set) => ({
         },
         runError: null,
         lastPrompt: prompt,
+        lastRunId: runId,
+        runStartedAt: Date.now(),
+        runFinishedAt: null,
       }),
     stepEventReceived: (payload) =>
       set((state) => {
@@ -160,6 +188,7 @@ const useChatStore = create<ChatState>((set) => ({
         runStatus: "succeeded",
         activeRunId: null,
         optimisticUserMessage: null,
+        runFinishedAt: Date.now(),
         steps: state.steps.map((item) =>
           item.status === "completed" ? item : { ...item, status: "completed" },
         ),
@@ -168,6 +197,7 @@ const useChatStore = create<ChatState>((set) => ({
       set((state) => ({
         runStatus: "failed",
         activeRunId: null,
+        runFinishedAt: Date.now(),
         runError: {
           code,
           message,
@@ -188,4 +218,7 @@ export const useStreamingReply = () => useChatStore((s) => s.streamingReply);
 export const useOptimisticUserMessage = () => useChatStore((s) => s.optimisticUserMessage);
 export const useRunError = () => useChatStore((s) => s.runError);
 export const useLastPrompt = () => useChatStore((s) => s.lastPrompt);
+export const useLastRunId = () => useChatStore((s) => s.lastRunId);
+export const useRunStartedAt = () => useChatStore((s) => s.runStartedAt);
+export const useRunFinishedAt = () => useChatStore((s) => s.runFinishedAt);
 export const useChatActions = () => useChatStore((s) => s.actions);
