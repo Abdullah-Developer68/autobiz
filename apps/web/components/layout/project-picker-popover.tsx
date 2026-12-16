@@ -1,175 +1,137 @@
-// Project picker popover matching project-picker.png with live search and create CTA.
+// Project picker (ui_picker): "Select a project" button opening a searchable project list.
 "use client";
 
 import { useProjects } from "@autobiz/api-client";
-import {
-  Check,
-  Coffee,
-  Flower2,
-  FolderKanban,
-  PawPrint,
-  Plus,
-  Search,
-  Sparkles,
-  Stethoscope,
-  Store,
-} from "lucide-react";
+import { Check, FolderKanban, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { ProjectTile } from "@/components/project/project-tile";
+import { InputWithIcon } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SelectButton } from "@/components/ui/select-button";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { cn } from "@/lib/utils";
 import { useLayoutActions, useProjectPickerOpen } from "@/stores/layout";
 import { useActiveProjectId, useProjectActions } from "@/stores/project";
 
-const ICON_PALETTE = [
-  { Icon: Store, bg: "bg-[#2C241B]", fg: "text-[#E6A962]" },
-  { Icon: Flower2, bg: "bg-[#1B2B23]", fg: "text-[#89C491]" },
-  { Icon: Sparkles, bg: "bg-[#29261D]", fg: "text-[#D9A441]" },
-  { Icon: Coffee, bg: "bg-[#2A221E]", fg: "text-[#C9967A]" },
-  { Icon: Stethoscope, bg: "bg-[#1B282B]", fg: "text-[#5CBDED]" },
-  { Icon: PawPrint, bg: "bg-[#2C2025]", fg: "text-[#F0699A]" },
-];
-
-export function getProjectTileStyle(index: number) {
-  return ICON_PALETTE[index % ICON_PALETTE.length]!;
-}
-
 export function ProjectPickerPopover() {
   const open = useProjectPickerOpen();
-  const { projectPickerClosed } = useLayoutActions();
+  const { projectPickerOpenChanged, projectPickerClosed, sidebarOverlayClosed } =
+    useLayoutActions();
   const { newProjectDialogOpened } = useProjectActions();
   const activeProjectId = useActiveProjectId();
   const { workspace, canEdit } = useActiveWorkspace();
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const containerRef = useRef<HTMLDivElement>(null);
 
   const projectsQuery = useProjects(workspace?.id);
   const projects = projectsQuery.data?.projects ?? [];
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") projectPickerClosed();
-    };
-    const onMouseDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        projectPickerClosed();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("mousedown", onMouseDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("mousedown", onMouseDown);
-    };
-  }, [open, projectPickerClosed]);
-
-  if (!open || !workspace) return null;
-
-  const filtered = projects.filter((p) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.name.toLowerCase().includes(q) || (p.description?.toLowerCase().includes(q) ?? false)
-    );
-  });
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? projects.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) || (p.description?.toLowerCase().includes(q) ?? false),
+      )
+    : projects;
 
   return (
-    <div
-      ref={containerRef}
-      role="dialog"
-      aria-label="Project picker"
-      className="absolute left-3 top-[104px] z-50 w-[296px] rounded-[16px] border border-ab-line bg-ab-surface p-2.5 shadow-2xl"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        projectPickerOpenChanged(next);
+        if (!next) setQuery("");
+      }}
     >
-      <div className="relative flex items-center">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 size-3.5 text-ab-gray"
-        />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search projects..."
-          aria-label="Search projects"
-          autoFocus
-          className="h-9 w-full rounded-[10px] border border-ab-line bg-ab-bg pl-8 pr-8 text-xs text-ab-ink placeholder:text-ab-gray focus:border-ab-accent focus:outline-none"
-        />
-        <span className="pointer-events-none absolute right-3 text-[11px] text-ab-gray">
-          {filtered.length}
-        </span>
-      </div>
-
-      <p className="px-2 pb-1.5 pt-3 text-[10px] font-semibold uppercase tracking-wider text-ab-gray">
-        Projects
-      </p>
-
-      <div className="max-h-[280px] space-y-1 overflow-y-auto">
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-1 py-6 text-center text-xs text-ab-muted">
-            <FolderKanban className="size-4 text-ab-gray" aria-hidden="true" />
-            <span>No matching projects</span>
-          </div>
-        ) : (
-          filtered.map((project, idx) => {
-            const tile = getProjectTileStyle(idx);
-            const TileIcon = tile.Icon;
-            const isActive = project.id === activeProjectId;
-            return (
-              <button
-                key={project.id}
-                type="button"
-                onClick={() => {
-                  projectPickerClosed();
-                  router.push(`/w/${workspace.slug}/p/${project.id}`);
-                }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-left transition-colors",
-                  isActive
-                    ? "border border-ab-line bg-ab-soft text-ab-ink"
-                    : "border border-transparent hover:bg-ab-soft/70",
-                )}
-              >
-                <span
+      <PopoverTrigger asChild>
+        <SelectButton placeholder="Select a project" aria-label="Select a project" />
+      </PopoverTrigger>
+      <PopoverContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        alignOffset={-6}
+        aria-label="Project picker"
+        className="w-[316px]"
+      >
+        <div className="px-3 pb-2 pt-3">
+          <InputWithIcon
+            variant="compact"
+            icon={<Search aria-hidden="true" />}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search projects…"
+            aria-label="Search projects"
+            autoFocus
+            trailing={<span className="text-[12px] text-ab-gray">{filtered.length}</span>}
+          />
+        </div>
+        <p className="px-3.5 py-1 text-[10px] font-semibold tracking-[0.8px] text-ab-gray">
+          PROJECTS
+        </p>
+        <div className="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto px-2 pb-2 pt-1">
+          {filtered.length === 0 ? (
+            <div className="flex flex-col items-center gap-1 py-6 text-center text-[12px] text-ab-muted">
+              <FolderKanban className="size-4 text-ab-gray" aria-hidden="true" />
+              <span>No matching projects</span>
+            </div>
+          ) : (
+            filtered.map((project, idx) => {
+              const isActive = project.id === activeProjectId;
+              return (
+                <button
+                  key={project.id}
+                  type="button"
+                  onClick={() => {
+                    projectPickerClosed();
+                    sidebarOverlayClosed();
+                    if (workspace) router.push(`/w/${workspace.slug}/p/${project.id}`);
+                  }}
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-[8px]",
-                    tile.bg,
-                    tile.fg,
+                    "flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors",
+                    isActive
+                      ? "border-[#3F3F3F] bg-ab-soft"
+                      : "border-transparent hover:bg-ab-soft/70",
                   )}
                 >
-                  <TileIcon className="size-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-ab-ink">
-                    {project.name}
+                  <ProjectTile name={project.name} index={idx} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span
+                      className={cn(
+                        "truncate text-[13px] text-ab-ink",
+                        isActive ? "font-semibold" : "font-medium",
+                      )}
+                    >
+                      {project.name}
+                    </span>
+                    <span className="truncate text-[11px] text-ab-gray">
+                      {project.description || "Blueprint project"}
+                    </span>
                   </span>
-                  <span className="block truncate text-[11px] text-ab-muted">
-                    {project.description || "Structured blueprint project"}
-                  </span>
-                </span>
-                {isActive && <Check className="size-4 shrink-0 text-ab-accent" aria-hidden="true" />}
-              </button>
-            );
-          })
-        )}
-      </div>
-
-      {canEdit && (
-        <div className="mt-2 border-t border-ab-line pt-2">
-          <button
-            type="button"
-            onClick={() => {
-              projectPickerClosed();
-              newProjectDialogOpened();
-            }}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] border border-ab-line bg-ab-bg text-xs font-medium text-ab-ink transition-colors hover:bg-ab-raised"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>Create new project</span>
-          </button>
+                  {isActive && (
+                    <Check className="size-[15px] shrink-0 text-ab-ink" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })
+          )}
         </div>
-      )}
-    </div>
+        {canEdit && (
+          <div className="border-t border-ab-line px-3 py-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                projectPickerClosed();
+                sidebarOverlayClosed();
+                newProjectDialogOpened();
+              }}
+              className="flex h-[34px] w-full items-center justify-center gap-2 rounded-[9px] border border-ab-ring bg-ab-surface text-[12px] font-medium text-ab-ink transition-colors hover:bg-ab-raised"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Create new project</span>
+            </button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

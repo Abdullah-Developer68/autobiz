@@ -2,12 +2,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isDevMockModeEnabled } from "@/lib/mock-mode";
 
-const PUBLIC_PATHS = ["/sign-in", "/sign-up"];
+const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/forgot-password"];
 
 function hasSessionCookie(request: NextRequest): boolean {
   return Boolean(
     request.cookies.get("better-auth.session_token")?.value ||
-      request.cookies.get("__Secure-better-auth.session_token")?.value,
+    request.cookies.get("__Secure-better-auth.session_token")?.value,
   );
 }
 

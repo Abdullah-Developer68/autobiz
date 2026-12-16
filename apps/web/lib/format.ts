@@ -59,3 +59,17 @@ export function getFirstName(name: string | null | undefined): string {
   if (!name) return "Founder";
   return name.trim().split(/\s+/)[0] ?? "Founder";
 }
+
+// Compact relative time used in the sidebar thread list: "Now", "12m", "2h", "Yesterday", "Dec 9".
+export function formatShortRelative(iso: string): string {
+  const date = new Date(iso);
+  const diffMs = Date.now() - date.getTime();
+  if (Number.isNaN(diffMs)) return "";
+  const minutes = Math.floor(Math.max(0, diffMs) / 60_000);
+  if (minutes < 1) return "Now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  if (Math.floor(hours / 24) === 1) return "Yesterday";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}

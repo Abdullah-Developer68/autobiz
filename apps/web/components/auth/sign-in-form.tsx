@@ -126,9 +126,17 @@ export function SignInForm() {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="sign-in-password" className="block text-xs font-medium text-ab-body">
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="sign-in-password" className="block text-xs font-medium text-ab-body">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-ab-accent transition-opacity hover:opacity-80"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <div className="relative">
             <Lock
               aria-hidden="true"

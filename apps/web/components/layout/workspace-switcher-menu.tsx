@@ -1,64 +1,59 @@
-// Workspace switcher and account menu popover wired to shared workspace store and sign-out.
+// Account card at the bottom of the sidebar; opens the workspace switcher and account menu.
 "use client";
 
 import { useActivateWorkspace } from "@autobiz/api-client";
 import { useWorkspaceSelectionActions } from "@autobiz/stores";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, LogOut, Moon, Plus, Settings, Sun } from "lucide-react";
+import { ChevronsUpDown, Home, LogOut, Moon, Plus, Settings, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Avatar, DEFAULT_AVATAR_SRC } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth-client";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
-import { cn } from "@/lib/utils";
 import { useLayoutActions, useWorkspaceMenuOpen } from "@/stores/layout";
 import { useToastActions } from "@/stores/toast";
 
+function planLabel(plan: string) {
+  return plan.charAt(0).toUpperCase() + plan.slice(1);
+}
+
 export function WorkspaceSwitcherMenu() {
   const open = useWorkspaceMenuOpen();
-  const { workspaceMenuClosed, newWorkspaceDialogOpened } = useLayoutActions();
+  const { workspaceMenuOpenChanged, newWorkspaceDialogOpened, sidebarOverlayClosed } =
+    useLayoutActions();
   const { workspaceSelected, workspaceSelectionCleared } = useWorkspaceSelectionActions();
   const { toastPushed } = useToastActions();
   const { workspace, workspaces, user } = useActiveWorkspace();
   const activateMutation = useActivateWorkspace();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
-  const menuRef = useRef<HTMLDivElement>(null);
+  const { resolvedTheme, setTheme } = useTheme();
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") workspaceMenuClosed();
-    };
-    const onMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        workspaceMenuClosed();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("mousedown", onMouseDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("mousedown", onMouseDown);
-    };
-  }, [open, workspaceMenuClosed]);
-
-  if (!open) return null;
+  const go = (href: string) => {
+    sidebarOverlayClosed();
+    router.push(href);
+  };
 
   const handleSwitchWorkspace = async (targetId: string, targetSlug: string) => {
-    workspaceMenuClosed();
     workspaceSelected(targetId);
     try {
       await activateMutation.mutateAsync(targetId);
-      router.push(`/w/${targetSlug}`);
+      go(`/w/${targetSlug}`);
     } catch {
       toastPushed({ title: "Could not switch workspace", variant: "error" });
     }
   };
 
   const handleSignOut = async () => {
-    workspaceMenuClosed();
     try {
       await signOut();
     } finally {
@@ -68,97 +63,71 @@ export function WorkspaceSwitcherMenu() {
     }
   };
 
+  const isLight = resolvedTheme === "light";
+
   return (
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label="Workspace and account menu"
-      className="absolute bottom-[68px] left-3 z-50 w-[236px] rounded-[16px] border border-ab-line bg-ab-surface p-2 shadow-2xl"
-    >
-      <div className="px-2.5 py-1.5">
-        <p className="truncate text-xs font-medium text-ab-ink">{user?.name || "Account"}</p>
-        <p className="truncate text-[11px] text-ab-muted">{user?.email || ""}</p>
-      </div>
-
-      <div className="my-1.5 border-t border-ab-line" />
-
-      <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ab-gray">
-        Workspaces
-      </p>
-      <div className="max-h-[160px] space-y-0.5 overflow-y-auto">
-        {workspaces.map((ws) => {
-          const isCurrent = ws.id === workspace?.id;
-          return (
-            <button
-              key={ws.id}
-              type="button"
-              role="menuitem"
-              onClick={() => void handleSwitchWorkspace(ws.id, ws.slug)}
-              className={cn(
-                "flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-left text-xs transition-colors",
-                isCurrent ? "bg-ab-soft font-medium text-ab-ink" : "text-ab-body hover:bg-ab-soft",
-              )}
-            >
-              <span className="min-w-0 truncate">
-                {ws.name}{" "}
-                <span className="ml-1 text-[10px] capitalize text-ab-gray">({ws.role})</span>
-              </span>
-              {isCurrent && <Check className="size-3.5 shrink-0 text-ab-accent" aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
-
-      <button
-        type="button"
-        role="menuitem"
-        onClick={newWorkspaceDialogOpened}
-        className="mt-1 flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
-      >
-        <Plus className="size-3.5" aria-hidden="true" />
-        <span>New workspace</span>
-      </button>
-
-      <div className="my-1.5 border-t border-ab-line" />
-
-      {workspace && (
+    <DropdownMenu open={open} onOpenChange={workspaceMenuOpenChanged}>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
-          role="menuitem"
-          onClick={() => {
-            workspaceMenuClosed();
-            router.push(`/w/${workspace.slug}/settings`);
-          }}
-          className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-ab-body transition-colors hover:bg-ab-soft hover:text-ab-ink"
+          aria-label="Switch workspace or account"
+          className="flex w-full items-center gap-2.5 rounded-[12px] px-1.5 py-2 text-left transition-colors outline-none hover:bg-ab-soft focus-visible:ring-2 focus-visible:ring-ab-blue/60"
         >
-          <Settings className="size-3.5 text-ab-muted" aria-hidden="true" />
-          <span>Workspace settings</span>
+          <Avatar src={user?.image || DEFAULT_AVATAR_SRC} name={user?.name} size={32} />
+          <span className="flex min-w-0 flex-1 flex-col gap-px">
+            <span className="truncate text-[13px] font-semibold text-ab-ink">
+              {workspace?.name ?? user?.name ?? "Workspace"}
+            </span>
+            <span className="truncate text-[11px] text-ab-gray">{user?.email ?? ""}</span>
+          </span>
+          {workspace && <Badge variant="plan">{planLabel(workspace.plan)}</Badge>}
+          <ChevronsUpDown className="size-3.5 shrink-0 text-ab-gray" aria-hidden="true" />
         </button>
-      )}
-
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-        className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-ab-body transition-colors hover:bg-ab-soft hover:text-ab-ink"
-      >
-        {theme === "light" ? (
-          <Moon className="size-3.5 text-ab-muted" aria-hidden="true" />
-        ) : (
-          <Sun className="size-3.5 text-ab-muted" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-[224px]">
+        <div className="px-2.5 pb-1.5 pt-1">
+          <p className="truncate text-[13px] font-medium text-ab-ink">{user?.name || "Account"}</p>
+          <p className="truncate text-[11px] text-ab-gray">{user?.email || ""}</p>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+        {workspaces.map((ws) => (
+          <DropdownMenuItem
+            key={ws.id}
+            checked={ws.id === workspace?.id}
+            description={`${planLabel(ws.plan)} · ${ws.role}`}
+            onSelect={() => void handleSwitchWorkspace(ws.id, ws.slug)}
+          >
+            {ws.name}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuItem icon={<Plus />} onSelect={newWorkspaceDialogOpened}>
+          New workspace
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {workspace && (
+          <>
+            <DropdownMenuItem icon={<Home />} onSelect={() => go(`/w/${workspace.slug}`)}>
+              Home
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              icon={<Settings />}
+              onSelect={() => go(`/w/${workspace.slug}/settings`)}
+            >
+              Workspace settings
+            </DropdownMenuItem>
+          </>
         )}
-        <span>{theme === "light" ? "Switch to dark theme" : "Switch to light theme"}</span>
-      </button>
-
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => void handleSignOut()}
-        className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-destructive transition-colors hover:bg-destructive/10"
-      >
-        <LogOut className="size-3.5" aria-hidden="true" />
-        <span>Sign out</span>
-      </button>
-    </div>
+        <DropdownMenuItem
+          icon={isLight ? <Moon /> : <Sun />}
+          onSelect={() => setTheme(isLight ? "dark" : "light")}
+        >
+          {isLight ? "Dark theme" : "Light theme"}
+        </DropdownMenuItem>
+        <DropdownMenuItem tone="danger" icon={<LogOut />} onSelect={() => void handleSignOut()}>
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

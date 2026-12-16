@@ -1,4 +1,5 @@
 // Project builder route rendering chat with Byte and versioned blueprint review.
+import { Suspense } from "react";
 import { BuilderWorkspace } from "@/components/project/builder-workspace";
 
 export default async function ProjectBuilderPage({
@@ -8,5 +9,10 @@ export default async function ProjectBuilderPage({
 }) {
   const { projectId } = await params;
 
-  return <BuilderWorkspace projectId={projectId} />;
+  // Suspense boundary for useSearchParams (?thread=)
+  return (
+    <Suspense>
+      <BuilderWorkspace projectId={projectId} />
+    </Suspense>
+  );
 }

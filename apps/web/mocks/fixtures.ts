@@ -36,6 +36,9 @@ export const MOCK_IDS = {
   threadCrumbMain: "55555555-5555-4555-8555-555555555551",
   threadCrumbPickup: "55555555-5555-4555-8555-555555555552",
   threadFloristMain: "55555555-5555-4555-8555-555555555553",
+  threadCrumbSms: "55555555-5555-4555-8555-555555555554",
+  threadCrumbHoliday: "55555555-5555-4555-8555-555555555555",
+  threadCrumbMenu: "55555555-5555-4555-8555-555555555556",
 } as const;
 
 const now = Date.now();
@@ -476,14 +479,36 @@ export const INITIAL_THREADS: ChatThread[] = [
     projectId: MOCK_IDS.projCrumb,
     title: "Crumb & Co. dashboard",
     createdBy: MOCK_IDS.userAmina,
-    createdAt: hoursAgo(4),
+    createdAt: minsAgo(0),
   },
   {
     id: MOCK_IDS.threadCrumbPickup,
     projectId: MOCK_IDS.projCrumb,
-    title: "Pickup times & SMS alerts",
+    title: "Pickup times page",
+    createdBy: MOCK_IDS.userAmina,
+    createdAt: hoursAgo(2),
+  },
+  // Thread titles and ages follow the sidebar in the design exports
+  {
+    id: MOCK_IDS.threadCrumbSms,
+    projectId: MOCK_IDS.projCrumb,
+    title: "SMS order alerts",
     createdBy: MOCK_IDS.userAmina,
     createdAt: daysAgo(1),
+  },
+  {
+    id: MOCK_IDS.threadCrumbHoliday,
+    projectId: MOCK_IDS.projCrumb,
+    title: "Holiday pre-order form",
+    createdBy: MOCK_IDS.userAmina,
+    createdAt: daysAgo(7),
+  },
+  {
+    id: MOCK_IDS.threadCrumbMenu,
+    projectId: MOCK_IDS.projCrumb,
+    title: "Menu price update",
+    createdBy: MOCK_IDS.userAmina,
+    createdAt: daysAgo(12),
   },
   {
     id: MOCK_IDS.threadFloristMain,

@@ -6,7 +6,8 @@ import {
   AlertCircle,
   CalendarDays,
   ChevronsUpDown,
-  MessageSquare,
+  History,
+  MessagesSquare,
   PanelRight,
   PanelRightClose,
   RotateCcw,
@@ -16,7 +17,8 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { TopBar } from "@/components/layout";
+import { Button, IconButton } from "@/components/ui/button";
 import { ByteMascot } from "@/components/ui/byte-mascot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatShortTimestamp } from "@/lib/format";
@@ -32,7 +34,7 @@ import {
   useRunStatus,
   useStreamingReply,
 } from "@/stores/chat";
-import { useBuilderPanelMode, useLayoutActions } from "@/stores/layout";
+import { useBuilderPanelMode, useLayoutActions, useSidebarOpen } from "@/stores/layout";
 import { useActiveProjectId } from "@/stores/project";
 import { ChatComposer } from "./chat-composer";
 import { StepTimeline } from "./step-timeline";
@@ -72,6 +74,7 @@ export function ChatPanel() {
   const optimisticUserMessage = useOptimisticUserMessage();
   const runError = useRunError();
   const panelMode = useBuilderPanelMode();
+  const sidebarOpen = useSidebarOpen();
   const liveBlueprint = useLiveBlueprint();
 
   const { threadSelected, newThreadStarted, promptSuggestionPicked, runErrorDismissed } =
@@ -92,7 +95,9 @@ export function ChatPanel() {
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? null;
   const messages = messagesQuery.data?.messages ?? [];
   const hasBlueprint = Boolean(
-    liveBlueprint || projectQuery.data?.latestBlueprint || (blueprintsQuery.data?.blueprints.length ?? 0) > 0,
+    liveBlueprint ||
+    projectQuery.data?.latestBlueprint ||
+    (blueprintsQuery.data?.blueprints.length ?? 0) > 0,
   );
 
   const isEmptyState =
@@ -117,101 +122,114 @@ export function ChatPanel() {
           : "w-full flex-1",
       )}
     >
-      {/* Top chat header matching builder-main.png & builder-new-chat-empty.png */}
-      <div className="relative flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-ab-line px-4">
-        <div className="relative min-w-0">
-          <button
-            type="button"
-            onClick={() => setThreadMenuOpen((v) => !v)}
-            aria-label="Switch chat thread"
-            className="flex max-w-[240px] items-center gap-2 rounded-[10px] px-2 py-1.5 text-sm font-medium text-ab-ink transition-colors hover:bg-ab-soft"
-          >
-            <MessageSquare className="size-4 shrink-0 text-ab-muted" aria-hidden="true" />
-            <span className="truncate">
-              {activeThread?.title ?? projectQuery.data?.project.name ?? "New chat"}
-            </span>
-            <ChevronsUpDown className="size-3.5 shrink-0 text-ab-gray" aria-hidden="true" />
-          </button>
+      {/* Chat header: TopBar carries the compact rail (inline pill in chat-only, floating button in split) */}
+      <TopBar
+        rail={panelMode === "chat-only" || !hasBlueprint ? "inline" : "floating"}
+        className={cn(
+          "gap-2 px-3.5",
+          !sidebarOpen && (panelMode === "chat-only" || !hasBlueprint ? "pl-3" : "pl-14"),
+        )}
+        left={
+          <div className="relative min-w-0">
+            <button
+              type="button"
+              onClick={() => setThreadMenuOpen((v) => !v)}
+              aria-label="Switch chat thread"
+              className="flex h-9 max-w-[280px] items-center gap-2 rounded-[10px] px-2.5 text-sm font-medium text-ab-ink transition-colors hover:bg-ab-soft"
+            >
+              <MessagesSquare className="size-4 shrink-0 text-ab-muted" aria-hidden="true" />
+              <span className="truncate">
+                {activeThread?.title ?? projectQuery.data?.project.name ?? "New chat"}
+              </span>
+              <ChevronsUpDown className="size-3.5 shrink-0 text-ab-gray" aria-hidden="true" />
+            </button>
 
-          {threadMenuOpen && (
-            <div className="absolute left-0 top-11 z-40 w-[260px] rounded-[14px] border border-ab-line bg-ab-surface p-1.5 shadow-2xl">
-              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ab-gray">
-                Threads ({threads.length})
-              </p>
-              <div className="max-h-[220px] space-y-0.5 overflow-y-auto">
-                {threads.map((thread) => (
-                  <button
-                    key={thread.id}
-                    type="button"
-                    onClick={() => {
-                      threadSelected(thread.id);
-                      setThreadMenuOpen(false);
-                    }}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-[9px] px-2.5 py-2 text-left text-xs transition-colors",
-                      thread.id === activeThreadId
-                        ? "bg-ab-soft font-medium text-ab-ink"
-                        : "text-ab-body hover:bg-ab-soft/60",
-                    )}
-                  >
-                    <span className="truncate">{thread.title}</span>
-                  </button>
-                ))}
-                {threads.length === 0 && (
-                  <p className="px-2.5 py-2 text-xs text-ab-muted">No threads yet.</p>
+            {threadMenuOpen && (
+              <div className="absolute left-0 top-11 z-40 w-[260px] rounded-[14px] border border-ab-line bg-ab-surface p-1.5 shadow-2xl">
+                <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ab-gray">
+                  Threads ({threads.length})
+                </p>
+                <div className="max-h-[220px] space-y-0.5 overflow-y-auto">
+                  {threads.map((thread) => (
+                    <button
+                      key={thread.id}
+                      type="button"
+                      onClick={() => {
+                        threadSelected(thread.id);
+                        setThreadMenuOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-[9px] px-2.5 py-2 text-left text-xs transition-colors",
+                        thread.id === activeThreadId
+                          ? "bg-ab-soft font-medium text-ab-ink"
+                          : "text-ab-body hover:bg-ab-soft/60",
+                      )}
+                    >
+                      <span className="truncate">{thread.title}</span>
+                    </button>
+                  ))}
+                  {threads.length === 0 && (
+                    <p className="px-2.5 py-2 text-xs text-ab-muted">No threads yet.</p>
+                  )}
+                </div>
+                {canEdit && (
+                  <div className="mt-1 border-t border-ab-line pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        newThreadStarted();
+                        setThreadMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-xs font-medium text-ab-accent hover:bg-ab-soft"
+                    >
+                      <SquarePen className="size-3.5" aria-hidden="true" />
+                      <span>Start new thread</span>
+                    </button>
+                  </div>
                 )}
               </div>
-              {canEdit && (
-                <div className="mt-1 border-t border-ab-line pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      newThreadStarted();
-                      setThreadMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-xs font-medium text-ab-accent hover:bg-ab-soft"
-                  >
-                    <SquarePen className="size-3.5" aria-hidden="true" />
-                    <span>Start new thread</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {canEdit && (
-            <button
-              type="button"
-              onClick={newThreadStarted}
-              aria-label="New chat thread"
-              title="New chat thread"
-              className="flex size-8 items-center justify-center rounded-full border border-ab-line bg-ab-surface text-ab-muted transition-colors hover:bg-ab-raised hover:text-ab-ink"
+            )}
+          </div>
+        }
+        right={
+          <>
+            <IconButton
+              label="Thread history"
+              tone="plain"
+              onClick={() => setThreadMenuOpen((v) => !v)}
             >
-              <SquarePen className="size-3.5" aria-hidden="true" />
-            </button>
-          )}
-
-          {hasBlueprint && (
-            <button
-              type="button"
-              onClick={() =>
-                builderPanelModeChanged(panelMode === "split" ? "chat-only" : "split")
-              }
-              aria-label={panelMode === "split" ? "Expand chat only" : "Show blueprint panel"}
-              title={panelMode === "split" ? "Chat only" : "Show blueprint"}
-              className="hidden lg:flex size-8 items-center justify-center rounded-full border border-ab-line bg-ab-surface text-ab-muted transition-colors hover:bg-ab-raised hover:text-ab-ink"
-            >
-              {panelMode === "split" ? (
-                <PanelRightClose className="size-3.5" aria-hidden="true" />
-              ) : (
-                <PanelRight className="size-3.5" aria-hidden="true" />
-              )}
-            </button>
-          )}
-        </div>
-      </div>
+              <History aria-hidden="true" />
+            </IconButton>
+            {canEdit && (
+              <IconButton
+                label="New chat thread"
+                title="New chat thread"
+                onClick={newThreadStarted}
+              >
+                <SquarePen aria-hidden="true" />
+              </IconButton>
+            )}
+            {hasBlueprint && (
+              <IconButton
+                label={panelMode === "split" ? "Expand chat only" : "Show blueprint panel"}
+                title={panelMode === "split" ? "Chat only" : "Show blueprint"}
+                size={panelMode === "split" ? "sm" : "md"}
+                tone={panelMode === "split" ? "ring" : "raised"}
+                className="hidden lg:inline-flex"
+                onClick={() =>
+                  builderPanelModeChanged(panelMode === "split" ? "chat-only" : "split")
+                }
+              >
+                {panelMode === "split" ? (
+                  <PanelRightClose aria-hidden="true" />
+                ) : (
+                  <PanelRight aria-hidden="true" />
+                )}
+              </IconButton>
+            )}
+          </>
+        }
+      />
 
       {/* Empty mascot hero matching builder-new-chat-empty.png & builder-new-chat-typing.png */}
       {showFullCenteredEmpty ? (
@@ -224,8 +242,8 @@ export function ChatPanel() {
             <ByteMascot size="lg" />
 
             <p className="max-w-md text-center text-sm leading-relaxed text-ab-muted">
-              Tell Byte what you sell and who it&apos;s for. We&apos;ll design a structured
-              Next.js, Convex, and Clerk blueprint ready for your review.
+              Tell Byte what you sell and who it&apos;s for. We&apos;ll design a structured Next.js,
+              Convex, and Clerk blueprint ready for your review.
             </p>
 
             <ChatComposer />
@@ -355,12 +373,7 @@ export function ChatPanel() {
                             <span>Retry</span>
                           </Button>
                         )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={runErrorDismissed}
-                        >
+                        <Button type="button" size="sm" variant="ghost" onClick={runErrorDismissed}>
                           Dismiss
                         </Button>
                       </div>

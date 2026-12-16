@@ -4,6 +4,7 @@
 import { useAuditLogs, useProjects } from "@autobiz/api-client";
 import type { ProjectStatus } from "@autobiz/types";
 import {
+  Bell,
   CheckCircle2,
   FileCode2,
   FolderKanban,
@@ -14,8 +15,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { getProjectTileStyle } from "@/components/layout/project-picker-popover";
-import { Button } from "@/components/ui/button";
+import { Breadcrumb, TopBar } from "@/components/layout";
+import { getProjectTileStyle } from "@/components/project/project-tile";
+import { Button, IconButton } from "@/components/ui/button";
+import { InputWithIcon } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { ByteMascot } from "@/components/ui/byte-mascot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -85,42 +89,41 @@ export function WorkspaceDashboard() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-ab-bg">
-      {/* Top bar matching workspace-dashboard.png */}
-      <header className="flex h-[56px] shrink-0 items-center justify-between gap-4 border-b border-ab-line px-6">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <span className="truncate text-ab-muted">{workspace?.name ?? "Workspace"} workspace</span>
-          <span className="text-ab-gray">/</span>
-          <span className="font-medium text-ab-ink">Home</span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="relative hidden sm:block">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-ab-gray"
-            />
-            <input
+      <TopBar
+        left={
+          <Breadcrumb
+            items={[{ label: `${workspace?.name ?? "Workspace"} workspace` }, { label: "Home" }]}
+          />
+        }
+        right={
+          <>
+            <InputWithIcon
+              variant="search"
               type="search"
+              icon={<Search aria-hidden="true" />}
+              trailing={<Kbd>⌘K</Kbd>}
               value={searchQuery}
               onChange={(e) => searchQueryChanged(e.target.value)}
-              placeholder="Search projects..."
+              placeholder="Search projects, posts, reels"
               aria-label="Search projects"
-              className="h-9 w-[240px] rounded-full border border-ab-line bg-ab-surface pl-9 pr-4 text-xs text-ab-ink placeholder:text-ab-gray transition-colors focus:border-ab-accent focus:outline-none"
+              containerClassName="hidden w-[280px] sm:flex"
             />
-          </div>
-
-          <Button
-            type="button"
-            onClick={newProjectDialogOpened}
-            disabled={!canEdit}
-            title={!canEdit ? "Viewers cannot create projects" : undefined}
-            className="h-9 rounded-full px-4 text-xs font-semibold"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>New project</span>
-          </Button>
-        </div>
-      </header>
+            <IconButton label="Notifications" size="sm" tone="plain" className="relative">
+              <Bell className="size-4" aria-hidden="true" />
+              <span className="absolute left-5 top-1.5 size-[7px] rounded-full bg-ab-status-pink" />
+            </IconButton>
+            <Button
+              size="sm"
+              onClick={newProjectDialogOpened}
+              disabled={!canEdit}
+              title={!canEdit ? "Viewers cannot create projects" : undefined}
+            >
+              <Plus aria-hidden="true" />
+              New project
+            </Button>
+          </>
+        }
+      />
 
       {/* Scrollable dashboard body */}
       <main className="flex-1 overflow-y-auto px-6 py-7 lg:px-8">
@@ -272,14 +275,14 @@ export function WorkspaceDashboard() {
                   {projects.length === 0 && canEdit && (
                     <Button type="button" onClick={newProjectDialogOpened}>
                       <Plus className="size-4" aria-hidden="true" />
-                      <span>New project</span>
+                      <span>Start your first project</span>
                     </Button>
                   )}
                 </div>
               ) : viewMode === "grid" ? (
                 <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
                   {filteredProjects.map((project, idx) => {
-                    const tile = getProjectTileStyle(idx);
+                    const tile = getProjectTileStyle(project.name, idx);
                     const TileIcon = tile.Icon;
                     const statusDisplay = getStatusDisplay(project.status);
                     return (
@@ -321,7 +324,7 @@ export function WorkspaceDashboard() {
               ) : (
                 <div className="overflow-hidden rounded-[16px] border border-ab-line bg-ab-surface">
                   {filteredProjects.map((project, idx) => {
-                    const tile = getProjectTileStyle(idx);
+                    const tile = getProjectTileStyle(project.name, idx);
                     const TileIcon = tile.Icon;
                     const statusDisplay = getStatusDisplay(project.status);
                     return (

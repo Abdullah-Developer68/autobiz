@@ -1,308 +1,172 @@
-// Collapsible left sidebar with workspace switcher, project picker, threads, and settings nav.
+// Expanded sidebar (248px, ui_collapsed / ui_expanded / ui_dashboard): mode switcher, project picker,
+// thread list of the current project and the account card.
 "use client";
 
 import { useProjects, useThreads } from "@autobiz/api-client";
-import {
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-  Home,
-  Layers,
-  MessageSquare,
-  Plus,
-  Settings,
-} from "lucide-react";
+import { ChevronsLeft, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ByteMascot } from "@/components/ui/byte-mascot";
-import { formatRelativeTime, getInitials } from "@/lib/format";
+import { formatShortRelative } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
+import { useAppMode } from "@/lib/use-app-mode";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useChatActions } from "@/stores/chat";
-import { useLayoutActions, useSidebarOpen } from "@/stores/layout";
-import { useActiveProjectId, useProjectActions } from "@/stores/project";
+import { useLastProjectId, useLayoutActions, useSidebarOverlayOpen } from "@/stores/layout";
+import { useActiveProjectId } from "@/stores/project";
+import { MODE_META, MODE_ORDER } from "./mode-icons";
 import { ProjectPickerPopover } from "./project-picker-popover";
 import { WorkspaceSwitcherMenu } from "./workspace-switcher-menu";
 
-export function AppSidebar() {
-  const sidebarOpen = useSidebarOpen();
-  const { sidebarToggled, projectPickerToggled, workspaceMenuToggled } = useLayoutActions();
-  const { newProjectDialogOpened } = useProjectActions();
+function ModeSwitcher() {
+  const { mode, hrefs } = useAppMode();
+  const { sidebarOverlayClosed } = useLayoutActions();
+  return (
+    <nav
+      aria-label="Modes"
+      className="flex h-[34px] flex-1 gap-0.5 rounded-full border border-ab-line bg-ab-stage p-[3px]"
+    >
+      {MODE_ORDER.map((m) => {
+        const { label, Icon } = MODE_META[m];
+        const selected = m === mode;
+        return (
+          <Link
+            key={m}
+            href={hrefs[m]}
+            onClick={sidebarOverlayClosed}
+            aria-label={label}
+            aria-current={selected ? "page" : undefined}
+            className={cn(
+              "flex flex-1 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+              selected
+                ? "border-ab-border-strong bg-ab-soft text-ab-ink"
+                : "border-transparent text-ab-gray hover:text-ab-ink",
+            )}
+          >
+            <Icon className="size-[15px]" aria-hidden="true" />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function ThreadList() {
+  const { workspace } = useActiveWorkspace();
   const activeProjectId = useActiveProjectId();
+  const lastProjectId = useLastProjectId();
   const activeThreadId = useActiveThreadId();
   const { threadSelected } = useChatActions();
-  const { workspace, user, canEdit } = useActiveWorkspace();
-  const pathname = usePathname();
+  const { sidebarOverlayClosed } = useLayoutActions();
   const router = useRouter();
+  const pathname = usePathname();
 
   const projectsQuery = useProjects(workspace?.id);
-  const threadsQuery = useThreads(activeProjectId);
-
   const projects = projectsQuery.data?.projects ?? [];
-  const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
+
+  // Threads of the open project, else the last visited one in this workspace, else the newest project
+  const project =
+    projects.find((p) => p.id === activeProjectId) ??
+    projects.find((p) => p.id === lastProjectId) ??
+    projects[0] ??
+    null;
+
+  const threadsQuery = useThreads(project?.id ?? null);
   const threads = threadsQuery.data?.threads ?? [];
+  const projectHref = workspace && project ? `/w/${workspace.slug}/p/${project.id}` : null;
+  const onProjectPage = projectHref ? pathname === projectHref : false;
 
-  const isDashboard = workspace ? pathname === `/w/${workspace.slug}` : false;
-  const isSettings = workspace ? pathname.startsWith(`/w/${workspace.slug}/settings`) : false;
-  const isBuilder = Boolean(activeProjectId && pathname.includes("/p/"));
+  const openThread = (threadId: string) => {
+    sidebarOverlayClosed();
+    if (onProjectPage) {
+      threadSelected(threadId);
+    } else if (projectHref) {
+      router.push(`${projectHref}?thread=${threadId}`);
+    }
+  };
 
-  if (!sidebarOpen) {
-    return (
-      <aside
-        aria-label="Primary navigation"
-        className="relative flex w-[56px] shrink-0 flex-col items-center justify-between border-r border-ab-line bg-ab-bg py-3"
+  return (
+    <div className="flex w-full flex-col gap-0.5 pt-1">
+      <p className="truncate px-1.5 pb-1.5 text-[12px] text-ab-gray">
+        {project?.name ?? workspace?.name ?? ""}
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          if (projectHref) {
+            sidebarOverlayClosed();
+            router.push(projectHref);
+          }
+        }}
+        className="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2 text-left text-ab-muted transition-colors hover:bg-ab-soft/60 hover:text-ab-ink"
       >
-        <div className="flex flex-col items-center gap-2.5">
-          <Link
-            href={workspace ? `/w/${workspace.slug}` : "/"}
-            aria-label="AutoBiz home"
-            className="flex size-9 items-center justify-center rounded-full transition-opacity hover:opacity-90"
-          >
-            <ByteMascot size="sm" />
-          </Link>
-
-          <button
-            type="button"
-            onClick={sidebarToggled}
-            aria-label="Expand sidebar"
-            className="flex size-9 items-center justify-center rounded-[10px] text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
-          >
-            <ChevronsRight className="size-4" aria-hidden="true" />
-          </button>
-
-          <div className="my-1 h-px w-6 bg-ab-line" />
-
-          {workspace && (
-            <Link
-              href={`/w/${workspace.slug}`}
-              aria-label="Workspace dashboard"
-              className={cn(
-                "flex size-9 items-center justify-center rounded-[10px] transition-colors",
-                isDashboard
-                  ? "bg-ab-soft text-ab-ink"
-                  : "text-ab-muted hover:bg-ab-soft hover:text-ab-ink",
-              )}
-            >
-              <Layers className="size-4" aria-hidden="true" />
-            </Link>
-          )}
-
-          {canEdit && (
+        <MessagesSquare className="size-[15px] shrink-0" aria-hidden="true" />
+        <span className="flex-1 text-[13px]">All threads</span>
+        <span className="text-[12px] text-ab-gray">{threads.length}</span>
+      </button>
+      <div className="flex w-full flex-col gap-0.5 pl-3.5">
+        {threads.map((thread, index) => {
+          // On other pages the newest thread stands in for the selected one, as in the designs
+          const selected = onProjectPage ? thread.id === activeThreadId : index === 0;
+          return (
             <button
+              key={thread.id}
               type="button"
-              onClick={newProjectDialogOpened}
-              aria-label="Add project"
-              className="mt-1 flex size-9 items-center justify-center rounded-full bg-ab-ink text-ab-on-ink transition-opacity hover:opacity-90"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-col items-center gap-2">
-          {workspace && (
-            <Link
-              href={`/w/${workspace.slug}/settings`}
-              aria-label="Workspace settings"
+              onClick={() => openThread(thread.id)}
+              aria-current={selected ? "true" : undefined}
               className={cn(
-                "flex size-9 items-center justify-center rounded-[10px] transition-colors",
-                isSettings
-                  ? "bg-ab-soft text-ab-ink"
-                  : "text-ab-muted hover:bg-ab-soft hover:text-ab-ink",
+                "flex h-[34px] w-full items-center gap-2 rounded-[10px] px-2.5 text-left transition-colors",
+                selected ? "bg-ab-soft" : "hover:bg-ab-soft/60",
               )}
             >
-              <Settings className="size-4" aria-hidden="true" />
-            </Link>
-          )}
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-[13px]",
+                  selected ? "font-medium text-ab-ink" : "text-ab-muted",
+                )}
+              >
+                {thread.title}
+              </span>
+              <span className="shrink-0 text-[11px] text-ab-gray">
+                {formatShortRelative(thread.createdAt)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-          <button
-            type="button"
-            onClick={workspaceMenuToggled}
-            aria-label="Workspace and account menu"
-            className="flex size-8 items-center justify-center rounded-full border border-ab-line bg-ab-surface text-xs font-semibold text-ab-ink transition-colors hover:border-ab-border-strong"
-          >
-            {getInitials(user?.name ?? "U")}
-          </button>
-        </div>
-
-        <WorkspaceSwitcherMenu />
-      </aside>
-    );
-  }
+export function AppSidebar({ variant = "docked" }: { variant?: "docked" | "overlay" }) {
+  const { sidebarCollapsed, sidebarOverlayClosed } = useLayoutActions();
+  const overlayOpen = useSidebarOverlayOpen();
 
   return (
     <aside
       aria-label="Primary navigation"
-      className="relative flex w-[240px] shrink-0 flex-col border-r border-ab-line bg-ab-bg"
+      className={cn(
+        "flex h-full w-[248px] shrink-0 flex-col gap-2.5 border-r border-ab-line bg-ab-bg px-3 py-3.5",
+        variant === "overlay" && "shadow-[12px_0_40px_#00000099]",
+      )}
     >
-      {/* Top icon bar matching workspace-dashboard.png and sidebar-overlay.png */}
-      <div className="flex h-[52px] items-center justify-between px-3">
-        <div className="flex items-center gap-1 rounded-full border border-ab-line bg-ab-surface p-1">
-          <Link
-            href={workspace ? `/w/${workspace.slug}` : "/"}
-            aria-label="Workspace home"
-            className={cn(
-              "flex size-7 items-center justify-center rounded-full transition-colors",
-              isDashboard || isBuilder
-                ? "bg-ab-raised text-ab-ink"
-                : "text-ab-muted hover:text-ab-ink",
-            )}
-          >
-            <Layers className="size-3.5" aria-hidden="true" />
-          </Link>
-          <Link
-            href={workspace ? `/w/${workspace.slug}/settings` : "/"}
-            aria-label="Settings"
-            className={cn(
-              "flex size-7 items-center justify-center rounded-full transition-colors",
-              isSettings ? "bg-ab-raised text-ab-ink" : "text-ab-muted hover:text-ab-ink",
-            )}
-          >
-            <Settings className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-
+      <div className="flex w-full items-center gap-1.5">
+        <ModeSwitcher />
         <button
           type="button"
-          onClick={sidebarToggled}
+          onClick={variant === "overlay" || overlayOpen ? sidebarOverlayClosed : sidebarCollapsed}
           aria-label="Collapse sidebar"
-          className="flex size-8 items-center justify-center rounded-full border border-ab-line bg-ab-surface text-ab-muted transition-colors hover:bg-ab-raised hover:text-ab-ink"
+          className="flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-muted transition-colors outline-none hover:bg-ab-soft hover:text-ab-ink focus-visible:ring-2 focus-visible:ring-ab-blue/60"
         >
-          <ChevronsLeft className="size-3.5" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Project picker trigger */}
-      <div className="px-3 pb-3 pt-1">
-        <button
-          type="button"
-          onClick={projectPickerToggled}
-          aria-label="Select a project"
-          className="flex h-9 w-full items-center justify-between rounded-full border border-ab-line bg-ab-surface px-3.5 text-xs font-medium text-ab-body transition-colors hover:border-ab-border-strong hover:text-ab-ink"
-        >
-          <span className="truncate">{activeProject?.name ?? "Select a project"}</span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-ab-gray" aria-hidden="true" />
+          <ChevronsLeft className="size-4" aria-hidden="true" />
         </button>
       </div>
 
       <ProjectPickerPopover />
 
-      {/* Workspace navigation and threads/projects list */}
-      <div className="flex-1 overflow-y-auto px-3 py-2">
-        {workspace && (
-          <div className="mb-3 space-y-0.5">
-            <p className="px-2 pb-1.5 text-xs font-medium text-ab-muted">{workspace.name}</p>
-            <Link
-              href={`/w/${workspace.slug}`}
-              className={cn(
-                "flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] transition-colors",
-                isDashboard
-                  ? "bg-ab-soft font-medium text-ab-ink"
-                  : "text-ab-muted hover:bg-ab-soft/60 hover:text-ab-ink",
-              )}
-            >
-              <Home className="size-3.5" aria-hidden="true" />
-              <span>Dashboard</span>
-            </Link>
-            <Link
-              href={`/w/${workspace.slug}/settings`}
-              className={cn(
-                "flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] transition-colors",
-                isSettings
-                  ? "bg-ab-soft font-medium text-ab-ink"
-                  : "text-ab-muted hover:bg-ab-soft/60 hover:text-ab-ink",
-              )}
-            >
-              <Settings className="size-3.5" aria-hidden="true" />
-              <span>Settings</span>
-            </Link>
-          </div>
-        )}
+      <div className="h-px w-full shrink-0 bg-ab-line" />
 
-        {isBuilder ? (
-          <div className="mt-4">
-            <div className="flex items-center justify-between px-2 pb-1.5 text-xs text-ab-muted">
-              <span className="flex items-center gap-1.5">
-                <MessageSquare className="size-3.5" aria-hidden="true" />
-                <span>All threads</span>
-              </span>
-              <span className="text-[11px] text-ab-gray">{threads.length}</span>
-            </div>
-            <div className="space-y-0.5">
-              {threads.map((thread) => {
-                const isSelected = thread.id === activeThreadId;
-                return (
-                  <button
-                    key={thread.id}
-                    type="button"
-                    onClick={() => threadSelected(thread.id)}
-                    className={cn(
-                      "flex h-9 w-full items-center justify-between gap-2 rounded-[10px] px-2.5 text-left text-[13px] transition-colors",
-                      isSelected
-                        ? "bg-ab-soft font-medium text-ab-ink"
-                        : "text-ab-muted hover:bg-ab-soft/60 hover:text-ab-ink",
-                    )}
-                  >
-                    <span className="truncate">{thread.title}</span>
-                    <span className="shrink-0 text-[11px] text-ab-gray">
-                      {formatRelativeTime(thread.createdAt)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="mt-4">
-            <div className="flex items-center justify-between px-2 pb-1.5 text-xs text-ab-muted">
-              <span>Recent projects</span>
-              <span className="text-[11px] text-ab-gray">{projects.length}</span>
-            </div>
-            <div className="space-y-0.5">
-              {projects.slice(0, 6).map((project) => (
-                <button
-                  key={project.id}
-                  type="button"
-                  onClick={() => workspace && router.push(`/w/${workspace.slug}/p/${project.id}`)}
-                  className="flex h-9 w-full items-center justify-between gap-2 rounded-[10px] px-2.5 text-left text-[13px] text-ab-muted transition-colors hover:bg-ab-soft/60 hover:text-ab-ink"
-                >
-                  <span className="truncate">{project.name}</span>
-                  <span className="shrink-0 text-[11px] text-ab-gray">
-                    {formatRelativeTime(project.updatedAt)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom workspace + user switcher */}
-      <div className="border-t border-ab-line p-3">
-        <button
-          type="button"
-          onClick={workspaceMenuToggled}
-          aria-label="Switch workspace or account"
-          className="flex w-full items-center gap-2.5 rounded-[12px] p-1.5 text-left transition-colors hover:bg-ab-soft"
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-ab-line bg-ab-surface text-xs font-semibold text-ab-ink">
-            {getInitials(user?.name ?? workspace?.name ?? "A")}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium text-ab-ink">
-              {workspace?.name ?? "Workspace"}
-            </span>
-            <span className="block truncate text-[11px] text-ab-muted">
-              {user?.email ?? ""}
-            </span>
-          </span>
-          {workspace && (
-            <span className="rounded-full border border-ab-line bg-ab-surface px-2 py-0.5 text-[10px] font-medium capitalize text-ab-body">
-              {workspace.plan}
-            </span>
-          )}
-          <ChevronsUpDown className="size-3.5 shrink-0 text-ab-gray" aria-hidden="true" />
-        </button>
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+        <ThreadList />
       </div>
 
       <WorkspaceSwitcherMenu />

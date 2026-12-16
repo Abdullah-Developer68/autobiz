@@ -8,12 +8,13 @@ import {
   KeyRound,
   Moon,
   Plus,
+  ScrollText,
   Shield,
   Sun,
   Users,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import Link from "next/link";
+import { Breadcrumb, TopBar } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { getInitials } from "@/lib/format";
@@ -49,33 +50,26 @@ export function WorkspaceSettingsView() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-ab-bg">
-      {/* Top settings header matching workspace-settings.png */}
-      <header className="flex h-[56px] shrink-0 items-center justify-between gap-4 border-b border-ab-line px-6">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          {workspace ? (
-            <Link
-              href={`/w/${workspace.slug}`}
-              className="truncate text-ab-muted hover:text-ab-ink"
-            >
-              {workspace.name} workspace
-            </Link>
-          ) : (
-            <span className="text-ab-muted">Workspace</span>
-          )}
-          <span className="text-ab-gray">/</span>
-          <span className="font-medium text-ab-ink">Settings</span>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => sectionSelected("audit")}
-        >
-          <ClipboardList className="size-3.5" aria-hidden="true" />
-          <span>Audit log</span>
-        </Button>
-      </header>
+      <TopBar
+        rail="floating"
+        left={
+          <Breadcrumb
+            items={[
+              {
+                label: `${workspace?.name ?? "Workspace"} workspace`,
+                href: workspace ? `/w/${workspace.slug}` : undefined,
+              },
+              { label: "Settings" },
+            ]}
+          />
+        }
+        right={
+          <Button variant="outline" size="sm" onClick={() => sectionSelected("audit")}>
+            <ScrollText aria-hidden="true" />
+            Audit log
+          </Button>
+        }
+      />
 
       <div className="flex-1 overflow-y-auto px-6 py-7 lg:px-8">
         <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-7 lg:grid-cols-[210px_minmax(0,1fr)] xl:grid-cols-[210px_minmax(0,1fr)_280px]">
@@ -183,7 +177,12 @@ export function WorkspaceSettingsView() {
                       Isolate client projects, team permissions, and API vault credentials.
                     </p>
                   </div>
-                  <Button type="button" variant="outline" size="sm" onClick={newWorkspaceDialogOpened}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={newWorkspaceDialogOpened}
+                  >
                     <Plus className="size-3.5" aria-hidden="true" />
                     <span>New workspace</span>
                   </Button>

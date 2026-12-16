@@ -3,6 +3,7 @@
 
 import { useBlueprints, useProject, useThreads } from "@autobiz/api-client";
 import { Layers, MessageSquare } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BlueprintPanel } from "@/components/blueprint";
 import { ChatPanel } from "@/components/chat";
@@ -22,7 +23,10 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
   const { projectEntered, projectLeft } = useProjectActions();
   const { projectChatReset, threadSelected, initialPromptConsumed } = useChatActions();
   const { blueprintProjectReset } = useBlueprintActions();
-  const { builderPanelModeChanged } = useLayoutActions();
+  const { builderPanelModeChanged, projectVisited, previewPanelVisibilityChanged } =
+    useLayoutActions();
+  // Sidebar thread links from other pages open a thread through ?thread=<id>
+  const requestedThreadId = useSearchParams().get("thread");
 
   const activeThreadId = useActiveThreadId();
   const pendingInitialPrompt = usePendingInitialPrompt();
@@ -43,20 +47,30 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     projectChatReset();
     blueprintProjectReset();
     builderPanelModeChanged("split");
+    projectVisited(projectId);
 
     return () => {
       closeActiveRunSubscription();
       projectLeft();
     };
-  }, [projectId, projectEntered, projectLeft, projectChatReset, blueprintProjectReset, builderPanelModeChanged]);
+  }, [
+    projectId,
+    projectEntered,
+    projectLeft,
+    projectChatReset,
+    blueprintProjectReset,
+    builderPanelModeChanged,
+    projectVisited,
+  ]);
 
-  // Select the most recent thread when opening an existing project.
+  // Open the requested thread, else the most recent one, when opening an existing project.
   useEffect(() => {
-    const firstThread = threadsQuery.data?.threads[0];
-    if (!activeThreadId && firstThread && runStatus === "idle") {
-      threadSelected(firstThread.id);
+    const threads = threadsQuery.data?.threads ?? [];
+    const target = threads.find((t) => t.id === requestedThreadId) ?? threads[0];
+    if (!activeThreadId && target && runStatus === "idle") {
+      threadSelected(target.id);
     }
-  }, [threadsQuery.data?.threads, activeThreadId, runStatus, threadSelected]);
+  }, [threadsQuery.data?.threads, requestedThreadId, activeThreadId, runStatus, threadSelected]);
 
   // Trigger an optional first prompt queued from the New Project setup modal.
   useEffect(() => {
@@ -69,10 +83,17 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
 
   const hasBlueprint = Boolean(
     liveBlueprint ||
-      projectQuery.data?.latestBlueprint ||
-      (blueprintsQuery.data?.blueprints.length ?? 0) > 0,
+    projectQuery.data?.latestBlueprint ||
+    (blueprintsQuery.data?.blueprints.length ?? 0) > 0,
   );
   const showBlueprintPane = panelMode === "split" && hasBlueprint;
+
+  // With the right pane open the sidebar reopens as an overlay instead of squeezing the split
+  useEffect(() => {
+    previewPanelVisibilityChanged(showBlueprintPane);
+  }, [showBlueprintPane, previewPanelVisibilityChanged]);
+
+  useEffect(() => () => previewPanelVisibilityChanged(false), [previewPanelVisibilityChanged]);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-ab-bg">

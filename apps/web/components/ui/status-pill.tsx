@@ -1,48 +1,88 @@
+// Status pill: dot + label in one of five tones (fill tone/10, outline tone/33, tone text).
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-type StatusTone = "success" | "info" | "warning" | "muted" | "danger";
+// green: Live / Connected / Passed, blue: Building / Scheduled / Running,
+// orange: Self-healing / Pending / Ready for review, pink: Needs attention, gray: Suspended / Waiting.
+// The older names (success, info, warning, danger, muted) stay as aliases.
+export type StatusTone =
+  | "green"
+  | "blue"
+  | "orange"
+  | "pink"
+  | "gray"
+  | "success"
+  | "info"
+  | "warning"
+  | "danger"
+  | "muted";
 
-const TONE_CLASSES: Record<StatusTone, { pill: string; dot: string }> = {
-  success: {
-    pill: "border-ab-accent-border bg-ab-accent-soft text-ab-accent",
-    dot: "bg-ab-accent",
+const TONES = {
+  green: {
+    pill: "bg-ab-status-green/10 border-ab-status-green/33 text-ab-status-green",
+    dot: "bg-ab-status-green",
   },
-  info: {
-    pill: "border-ab-info/30 bg-ab-info-soft text-ab-info",
-    dot: "bg-ab-info",
+  blue: {
+    pill: "bg-ab-status-blue/10 border-ab-status-blue/33 text-ab-status-blue",
+    dot: "bg-ab-status-blue",
   },
-  warning: {
-    pill: "border-ab-warning/30 bg-ab-warning-soft text-ab-warning",
-    dot: "bg-ab-warning",
+  orange: {
+    pill: "bg-ab-status-orange/10 border-ab-status-orange/33 text-ab-status-orange",
+    dot: "bg-ab-status-orange",
   },
-  muted: {
-    pill: "border-ab-line bg-ab-soft text-ab-muted",
-    dot: "bg-ab-gray",
+  pink: {
+    pill: "bg-ab-status-pink/10 border-ab-status-pink/33 text-ab-status-pink",
+    dot: "bg-ab-status-pink",
   },
-  danger: {
-    pill: "border-destructive/30 bg-destructive/15 text-destructive",
-    dot: "bg-destructive",
+  gray: {
+    pill: "bg-white/6 border-ab-status-gray/33 text-ab-status-gray",
+    dot: "bg-ab-status-gray",
   },
+} as const;
+
+const ALIASES: Record<StatusTone, keyof typeof TONES> = {
+  green: "green",
+  blue: "blue",
+  orange: "orange",
+  pink: "pink",
+  gray: "gray",
+  success: "green",
+  info: "blue",
+  warning: "orange",
+  danger: "pink",
+  muted: "gray",
 };
 
 type StatusPillProps = {
-  label: string;
+  label: React.ReactNode;
   tone?: StatusTone;
+  dot?: boolean;
+  icon?: React.ReactNode;
   className?: string;
-};
+} & Omit<React.ComponentProps<"span">, "children">;
 
-export function StatusPill({ label, tone = "muted", className }: StatusPillProps) {
-  const styles = TONE_CLASSES[tone];
+export function StatusPill({
+  label,
+  tone = "gray",
+  dot = true,
+  icon,
+  className,
+  ...props
+}: StatusPillProps) {
+  const styles = TONES[ALIASES[tone]];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-[11px] font-medium [&_svg]:size-3",
         styles.pill,
         className,
       )}
+      {...props}
     >
-      <span className={cn("size-1.5 rounded-full", styles.dot)} aria-hidden="true" />
+      {icon ??
+        (dot && (
+          <span className={cn("size-1.5 shrink-0 rounded-full", styles.dot)} aria-hidden="true" />
+        ))}
       {label}
     </span>
   );

@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen bg-ab-bg font-sans text-ab-ink">
+      <body className="min-h-screen bg-ab-bg font-sans leading-[normal] text-ab-ink">
         <Providers>{children}</Providers>
       </body>
     </html>
