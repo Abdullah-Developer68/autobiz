@@ -21,7 +21,7 @@ Environment: Node.js 26.15, pnpm 12.21, Supabase PostgreSQL 17.12 (pgvector 0.8.
 | ATC-08 | Funnel conversion: empty data, drop-offs, out-of-order events, repeated events, users outside the funnel | Vitest | Passed (5 tests) |
 | ATC-16 | Role enforcement: viewer cannot create projects, start runs, create threads, approve, manage keys, members or audit logs; editor cannot manage keys; non-members blocked; last owner protected; every denial written to the audit log as `access.denied`; project names outside 3-60 characters rejected | Vitest + Supertest | Passed (6 tests) |
 | ATC-17 | Sign-up without consent is blocked; sign-up with consent lands on the workspace dashboard | Playwright | Passed (2 tests) |
-| ATC-18 | Create project → prompt → generated blueprint → approve → Preview tab shows "Building your site" → blueprint status Approved | Playwright (real model) | Passed (1.9 min) |
+| ATC-18 | Create project → prompt → Byte plans, approves the blueprint itself and builds (no approval click) → the generated site opens in the Preview tab | Playwright (real model + Daytona) | Passed (3.3 min) |
 | — | Agent run pipeline with mocked OpenRouter: events in order, blueprint v1 persisted, re-prompt creates v2 and supersedes v1 | Vitest + MSW | Passed |
 | — | SSE replay after `Last-Event-ID` returns only newer events | Vitest + Supertest | Passed |
 | — | QStash raw-body signature verified; duplicate deliveries are idempotent | Vitest + Supertest | Passed |
@@ -43,7 +43,7 @@ Throwaway account, florist prompt with an uploaded `menu.txt`:
 | Step | Result |
 |---|---|
 | Blueprint run | 81 s |
-| Approve → build run (Daytona sandbox, `app/page.tsx`, one automatic repair) | 209 s, site `ready` |
+| Build run (Daytona sandbox, `app/page.tsx`, one automatic repair) | 209 s, site `ready` |
 | Preview proxy (port 4100) | 200, `frame-ancestors http://localhost:3000`, cookies stripped |
 | Edit with a picked `<h1>` (FR5.9) | 45 s with `z-ai/glm-5.3` (about $0.002), heading changed in the live preview |
 | Browser check | picker chip, upload chip, device frame, New thread (+) in the sidebar |

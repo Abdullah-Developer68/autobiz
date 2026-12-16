@@ -73,6 +73,8 @@ export const AgentRunJobBodySchema = z.object({
   kind: AgentRunKindSchema.default("blueprint"),
   attachmentIds: z.array(UuidSchema).max(FILES_PER_UPLOAD).default([]),
   element: PickedElementSchema.nullable().default(null),
+  // Blueprint run that approves itself and starts the build (SPEC 7 item 8)
+  autoBuild: z.boolean().default(false),
 });
 
 export const AgentRunJobResponseSchema = z.object({
@@ -130,6 +132,10 @@ export const DoneEventPayloadSchema = z.object({
   blueprintId: UuidSchema.nullable().optional(),
   messageId: UuidSchema.nullable().optional(),
   kind: AgentRunKindSchema.optional(),
+  // Run the web app should follow next (the auto-started build)
+  nextRun: z
+    .object({ runId: UuidSchema, threadId: UuidSchema, kind: AgentRunKindSchema })
+    .optional(),
 });
 
 const BaseSseEventFields = {

@@ -98,7 +98,7 @@ export function buildRepairBlueprintMessages(input: {
 }
 
 export function buildReplySystemPrompt(): string {
-  return "You are Byte, a friendly app builder. In 2-4 short sentences, sum up the blueprint (name, main pages, data, key features), then invite the founder to review it and approve or ask for changes. No JSON.";
+  return "You are Byte, a friendly app builder. In 2-3 short sentences, sum up the plan (name, main pages, data, key features). No JSON, no questions.";
 }
 
 export function buildReplyUserPrompt(input: {

@@ -198,6 +198,13 @@ appointments, restaurant ordering, freelancer portfolio) with their embeddings, 
    whose blueprint is approved gets `edit` (or `build` when no site exists yet), any other
    project gets `blueprint`. The body may carry `attachmentIds[]` (max 5 uploaded files) and
    `element` (the element picked in the preview).
+8. **Build at once (no approval step).** A chat prompt that becomes a `blueprint` run (not a
+   `target: "blueprint"` revision) is an auto-build run: when the blueprint is saved, the server
+   approves it itself (same effects as item 6) and starts a `build` run in the same thread. That
+   build run stores no user message (the founder's prompt already shows), and the blueprint
+   run's `done` event carries `nextRun: { runId, threadId, kind }` so the web app follows the
+   build without a click. The blueprint reply ends with the fixed sentence "Building the live
+   site now. It will appear in the Preview tab." (streamed as a token; not for revisions).
 
 **BlueprintSchema** (in `packages/schemas/blueprint.ts`) describes the app to generate:
 `appName, summary, targetUsers[], stack: { frontend: "Next.js", backend: "Convex", auth: "Clerk" },
@@ -350,15 +357,12 @@ The Expo mobile screens (`ui_mm1`–`ui_mm5`) belong to Module 11 and are not pa
 - Agent run progress renders as the "Building your app n/N" card (one row per run step with
   done time / spinner / queued); suggestion chips under the last reply.
 - **Preview tab** (real): the project's site in an iframe (`<PREVIEW_URL>/preview/<projectId>/`), framed
-  as desktop or inside the phone frame for mobile devices; states "Approve to build", "Building"
+  as desktop or inside the phone frame for mobile devices; states "Planning your app" (blueprint run
+  in progress), "Building"
   (live step list), "Waking sandbox", "Build failed" (Retry). No hard-coded storefront.
-- **Approve and build**: the Preview empty state ("Not started", no approved blueprint) shows an
-  "Approve and build" button (disabled with no draft, no edit permission or a running run) next to
-  "Review blueprint"; the last Byte reply in a project with a draft blueprint and no approved
-  blueprint shows a card "Blueprint vN is ready. Nothing is built until you approve it." with
-  "Approve and build" and "Review blueprint" (opens the Blueprint view); and the blueprint reply
-  ends with the fixed sentence "Approve the blueprint (Approve and build) and I will build the
-  live site." (streamed as a token, skipped for the templated fallback).
+- **No approval step** (Section 7 item 8): a prompt builds the site at once. The Preview empty
+  state shows "Planning your app" while the blueprint run works, then the build. Older projects
+  left with only a draft blueprint get a "Build site" button there (approves and builds).
 - **Code tab** (real): the generated files; while a build or edit streams, `app/page.tsx` fills
   in live.
 - **Select element**: the toolbar toggle turns on picking in the iframe (hover outline, click

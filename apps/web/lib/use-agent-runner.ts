@@ -69,90 +69,97 @@ export function useAgentRunner() {
 
   // Shows a started run in the chat and follows its SSE events until done or error
   const followRun = useCallback(
-    (input: FollowRunInput) => {
+    (first: FollowRunInput) => {
       if (!projectId) return;
-      closeActiveRunSubscription();
+      // Follows one run; a blueprint run's done event may hand over to the auto build (SPEC 7.8)
+      const follow = (input: FollowRunInput): void => {
+        closeActiveRunSubscription();
 
-      runStarted(input.runId, input.threadId, input.prompt, input.kind, {
-        attachments: input.attachments ?? [],
-        element: input.element ?? null,
-      });
+        runStarted(input.runId, input.threadId, input.prompt, input.kind, {
+          attachments: input.attachments ?? [],
+          element: input.element ?? null,
+        });
 
-      const isSiteRun = input.kind !== "blueprint";
-      if (isSiteRun) {
-        liveRunCleared();
-        elementSelectEnded();
-        builderPanelModeChanged("split");
-        // A first build shows its progress and code; an edit keeps the live preview in view
-        previewTabSelected(input.kind === "build" ? "code" : "preview");
-      }
-
-      const refreshSite = () => {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.site.detail(projectId) });
-      };
-
-      activeSubscription = subscribeToRun(input.runId, {
-        onStep: (payload) => {
-          stepEventReceived(payload);
-        },
-        onToken: (payload) => {
-          tokenEventReceived(payload.token);
-        },
-        onBlueprint: (payload) => {
-          blueprintReceivedFromStream(projectId, payload, input.prompt);
-          // A new blueprint opens the Preview tab, which offers Approve and build
+        const isSiteRun = input.kind !== "blueprint";
+        if (isSiteRun) {
+          liveRunCleared();
+          elementSelectEnded();
           builderPanelModeChanged("split");
-          previewTabSelected("preview");
-          void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
-        },
-        onCode: (payload) => {
-          codeStreamed(payload);
-        },
-        onSite: (payload) => {
-          siteEventReceived(payload.status, payload.message);
-          if (payload.status === "ready") {
-            refreshSite();
-            siteFrameReloaded();
+          // A first build shows its progress and code; an edit keeps the live preview in view
+          previewTabSelected(input.kind === "build" ? "code" : "preview");
+        }
+
+        const refreshSite = () => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.site.detail(projectId) });
+        };
+
+        activeSubscription = subscribeToRun(input.runId, {
+          onStep: (payload) => {
+            stepEventReceived(payload);
+          },
+          onToken: (payload) => {
+            tokenEventReceived(payload.token);
+          },
+          onBlueprint: (payload) => {
+            blueprintReceivedFromStream(projectId, payload, input.prompt);
+            // A new blueprint opens the Preview tab, where the build shows next
+            builderPanelModeChanged("split");
             previewTabSelected("preview");
-          }
-        },
-        onError: (payload) => {
-          closeActiveRunSubscription();
-          runFailed(payload.code, payload.message);
-          refreshSite();
-          toastPushed({
-            title: isSiteRun ? "Byte could not update the site" : "Byte run failed",
-            description: payload.message,
-            variant: "error",
-          });
-        },
-        onDone: (payload) => {
-          closeActiveRunSubscription();
-          if (payload.status === "failed") {
-            runFailed("RUN_FAILED", "Byte could not finish this run.");
-            return;
-          }
-          runSucceeded();
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.chat.messages(input.threadId),
-          });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.chat.threads(projectId) });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
-          if (isSiteRun) refreshSite();
-          if (workspaceId) {
-            void queryClient.invalidateQueries({
-              queryKey: queryKeys.project.list(workspaceId),
+            void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
+          },
+          onCode: (payload) => {
+            codeStreamed(payload);
+          },
+          onSite: (payload) => {
+            siteEventReceived(payload.status, payload.message);
+            if (payload.status === "ready") {
+              refreshSite();
+              siteFrameReloaded();
+              previewTabSelected("preview");
+            }
+          },
+          onError: (payload) => {
+            closeActiveRunSubscription();
+            runFailed(payload.code, payload.message);
+            refreshSite();
+            toastPushed({
+              title: isSiteRun ? "Byte could not update the site" : "Byte run failed",
+              description: payload.message,
+              variant: "error",
             });
-          }
-          // Allow server cache to replace optimistic liveBlueprint once fetched.
-          setTimeout(() => liveBlueprintCleared(), 800);
-        },
-        onConnectionError: () => {
-          // subscribeToRun handles reconnects with Last-Event-ID automatically.
-        },
-      });
+          },
+          onDone: (payload) => {
+            closeActiveRunSubscription();
+            if (payload.status === "failed") {
+              runFailed("RUN_FAILED", "Byte could not finish this run.");
+              return;
+            }
+            runSucceeded();
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.chat.messages(input.threadId),
+            });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.chat.threads(projectId) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
+            if (isSiteRun) refreshSite();
+            if (workspaceId) {
+              void queryClient.invalidateQueries({
+                queryKey: queryKeys.project.list(workspaceId),
+              });
+            }
+            // Allow server cache to replace optimistic liveBlueprint once fetched.
+            setTimeout(() => liveBlueprintCleared(), 800);
+            if (payload.nextRun) {
+              follow({ ...payload.nextRun, prompt: "" });
+            }
+          },
+          onConnectionError: () => {
+            // subscribeToRun handles reconnects with Last-Event-ID automatically.
+          },
+        });
+      };
+      follow(first);
     },
     [
       projectId,
@@ -210,7 +217,11 @@ export function useAgentRunner() {
           threadId: response.threadId,
           prompt,
           kind: response.kind,
-          attachments: attached.map((file) => ({ fileId: file.id, name: file.name, kind: file.kind })),
+          attachments: attached.map((file) => ({
+            fileId: file.id,
+            name: file.name,
+            kind: file.kind,
+          })),
           element,
         });
       } catch (err) {

@@ -344,29 +344,36 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
                 <SandboxStateCard
                   className="w-full max-w-[440px]"
                   host={`${projectName.toLowerCase().replace(/[^a-z0-9]+/g, "") || "app"}.autobiz.app`}
-                  label="Not started"
-                  state={{
-                    kind: "suspended",
-                    title: "Preview starts after approval",
-                    body: "Byte only builds after you approve the blueprint. Approve it to write the site and run it here.",
-                  }}
+                  label={isRunning ? "Planning" : "Not started"}
+                  state={
+                    isRunning
+                      ? {
+                          kind: "building",
+                          title: "Planning your app",
+                          body: "Byte is planning the pages and data. The build starts right after and shows here.",
+                        }
+                      : draftBlueprint
+                        ? {
+                            kind: "suspended",
+                            title: "Ready to build",
+                            body: "This project has a plan but no site yet.",
+                          }
+                        : {
+                            kind: "suspended",
+                            title: "Nothing built yet",
+                            body: "Describe your app in the chat and Byte builds it here.",
+                          }
+                  }
                   actions={
-                    <>
+                    // Older projects left with only a draft plan (SPEC 12.3)
+                    !isRunning && draftBlueprint ? (
                       <StateCardButton
-                        onClick={() => {
-                          if (draftBlueprint) void approveAndBuild(draftBlueprint);
-                        }}
-                        disabled={!draftBlueprint || !canEdit || isRunning || approvePending}
+                        onClick={() => void approveAndBuild(draftBlueprint)}
+                        disabled={!canEdit || approvePending}
                       >
-                        Approve and build
+                        Build site
                       </StateCardButton>
-                      <StateCardButton
-                        variant="outline"
-                        onClick={() => previewTabSelected("blueprint")}
-                      >
-                        Review blueprint
-                      </StateCardButton>
-                    </>
+                    ) : undefined
                   }
                 />
               </div>

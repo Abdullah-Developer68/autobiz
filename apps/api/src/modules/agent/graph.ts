@@ -40,6 +40,11 @@ const AgentGraphState = Annotation.Root({
     reducer: (_prev, next) => next,
     default: () => "",
   }),
+  // The site build starts right after this run (SPEC 7 item 8)
+  autoBuild: Annotation<boolean>({
+    reducer: (_prev, next) => next,
+    default: () => false,
+  }),
 
   existingBlueprint: Annotation<Blueprint | null>({
     reducer: (_prev, next) => next,
@@ -418,21 +423,24 @@ async function replyNode(state: GraphState): Promise<Partial<GraphState>> {
   let finalContent: string;
 
   if (trimmedReply.length === 0) {
-    // Fallback reply stays templated; no approval sentence is appended to it
-    finalContent = `Created blueprint v${state.blueprintVersion} for ${state.validatedBlueprint.appName}. Review the blueprint panel and approve when ready.`;
+    // Templated fallback when the model returned no text
+    finalContent = state.autoBuild
+      ? `Planned ${state.validatedBlueprint.appName}. Building the live site now. It will appear in the Preview tab.`
+      : `Created blueprint v${state.blueprintVersion} for ${state.validatedBlueprint.appName}.`;
     await appendAndEmitRunEvent(state.runId, "token", {
       token: finalContent,
       messageId,
     });
-  } else {
+  } else if (state.autoBuild) {
     // Fixed sentence after the model reply, streamed as one more token
-    const approvalSentence =
-      "\n\nApprove the blueprint (Approve and build) and I will build the live site.";
-    finalContent = `${trimmedReply}${approvalSentence}`;
+    const buildSentence = "\n\nBuilding the live site now. It will appear in the Preview tab.";
+    finalContent = `${trimmedReply}${buildSentence}`;
     await appendAndEmitRunEvent(state.runId, "token", {
-      token: approvalSentence,
+      token: buildSentence,
       messageId,
     });
+  } else {
+    finalContent = trimmedReply;
   }
 
   await chatRepository.createMessage({
@@ -476,6 +484,7 @@ export type AgentGraphInput = {
   userId: string;
   prompt: string;
   fileContext?: string;
+  autoBuild?: boolean;
 };
 
 export type AgentGraphResult = {

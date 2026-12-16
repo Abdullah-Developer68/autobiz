@@ -47,7 +47,9 @@ type ChatActions = {
     kind: AgentRunKind,
     sent?: { attachments: MessageAttachment[]; element: PickedElement | null },
   ) => void;
-  attachmentsUploadStarted: (items: ReadonlyArray<Omit<ComposerAttachment, "status" | "file">>) => void;
+  attachmentsUploadStarted: (
+    items: ReadonlyArray<Omit<ComposerAttachment, "status" | "file">>,
+  ) => void;
   attachmentUploaded: (localId: string, file: ProjectFile) => void;
   attachmentUploadFailed: (localId: string) => void;
   attachmentRemoved: (localId: string) => void;
@@ -188,8 +190,9 @@ const useChatStore = create<ChatState>((set) => ({
     initialPromptQueued: (projectId, prompt) =>
       set({ pendingInitialPrompt: { projectId, prompt } }),
     initialPromptConsumed: () => set({ pendingInitialPrompt: null }),
+    // An empty prompt (server-started build) adds no user bubble and keeps the last prompt
     runStarted: (runId, threadId, prompt, kind, sent) =>
-      set({
+      set((state) => ({
         activeRunId: runId,
         activeThreadId: threadId,
         runKind: kind,
@@ -199,19 +202,21 @@ const useChatStore = create<ChatState>((set) => ({
         pickedElement: null,
         steps: createInitialSteps(kind),
         streamingReply: "",
-        optimisticUserMessage: {
-          id: `optimistic-${Date.now()}`,
-          content: prompt,
-          attachments: sent?.attachments ?? [],
-          element: sent?.element ?? null,
-          createdAt: new Date().toISOString(),
-        },
+        optimisticUserMessage: prompt
+          ? {
+              id: `optimistic-${Date.now()}`,
+              content: prompt,
+              attachments: sent?.attachments ?? [],
+              element: sent?.element ?? null,
+              createdAt: new Date().toISOString(),
+            }
+          : null,
         runError: null,
-        lastPrompt: prompt,
+        lastPrompt: prompt || state.lastPrompt,
         lastRunId: runId,
         runStartedAt: Date.now(),
         runFinishedAt: null,
-      }),
+      })),
     stepEventReceived: (payload) =>
       set((state) => {
         const now = Date.now();

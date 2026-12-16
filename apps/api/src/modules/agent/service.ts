@@ -63,6 +63,41 @@ export async function chooseRunKind(
   return site?.files[PAGE_PATH] ? "edit" : "build";
 }
 
+// Approves the new blueprint and starts its build in the same thread; failures only log
+async function startAutoBuild(
+  job: AgentRunJobBody,
+  blueprintId: string,
+  version: number,
+): Promise<{ runId: string; threadId: string; kind: AgentRunKind } | null> {
+  try {
+    await blueprintRepository.approveBlueprint({
+      projectId: job.projectId,
+      blueprintId,
+      workspaceId: job.workspaceId,
+      actorId: job.userId,
+    });
+    telemetryService.track("blueprint_approved", {
+      distinctId: job.userId,
+      workspaceId: job.workspaceId,
+      properties: { projectId: job.projectId, blueprintId, version, auto: true },
+    });
+    const build = await agentService.startRun({
+      projectId: job.projectId,
+      workspaceId: job.workspaceId,
+      userId: job.userId,
+      threadId: job.threadId,
+      prompt: `Build the website from blueprint v${version}`,
+      forceKind: "build",
+      attachmentIds: job.attachmentIds ?? [],
+      hidePrompt: true,
+    });
+    return { runId: build.runId, threadId: build.threadId, kind: build.kind };
+  } catch (err) {
+    logger.error({ err, projectId: job.projectId }, "Could not start the automatic site build");
+    return null;
+  }
+}
+
 export const agentService = {
   async startRun(input: {
     projectId: string;
@@ -74,6 +109,8 @@ export const agentService = {
     forceKind?: AgentRunKind;
     attachmentIds?: string[];
     element?: PickedElement;
+    // Server-started runs (auto build) keep the chat free of a made-up user message
+    hidePrompt?: boolean;
   }): Promise<StartAgentRunResponse> {
     const attachmentIds = [...new Set(input.attachmentIds ?? [])];
     const attachedFiles = await filesRepository.findManyInProject(input.projectId, attachmentIds);
@@ -81,6 +118,8 @@ export const agentService = {
       throw new AppError(400, "VALIDATION_ERROR", "An attached file does not belong to this project");
     }
     const kind = input.forceKind ?? (await chooseRunKind(input.projectId, input.target));
+    // A chat prompt on an unbuilt project plans and then builds at once (SPEC 7 item 8)
+    const autoBuild = !input.forceKind && kind === "blueprint" && input.target !== "blueprint";
 
     let threadId = input.threadId;
     if (threadId) {
@@ -113,18 +152,20 @@ export const agentService = {
       kind,
     });
 
-    await chatRepository.createMessage({
-      threadId,
-      role: "user",
-      content: input.prompt,
-      runId: run.id,
-      attachments: attachedFiles.map((file) => ({
-        fileId: file.id,
-        name: file.name,
-        kind: file.kind,
-      })),
-      element: input.element ?? null,
-    });
+    if (!input.hidePrompt) {
+      await chatRepository.createMessage({
+        threadId,
+        role: "user",
+        content: input.prompt,
+        runId: run.id,
+        attachments: attachedFiles.map((file) => ({
+          fileId: file.id,
+          name: file.name,
+          kind: file.kind,
+        })),
+        element: input.element ?? null,
+      });
+    }
 
     telemetryService.track("prompt_submitted", {
       distinctId: input.userId,
@@ -149,6 +190,7 @@ export const agentService = {
       kind,
       attachmentIds,
       element: input.element ?? null,
+      autoBuild,
     };
 
     try {
@@ -191,6 +233,7 @@ export const agentService = {
     try {
       let blueprintId: string | null = null;
       let messageId: string | null = null;
+      let blueprintVersion = 0;
 
       if (kind === "blueprint") {
         // Attached document text joins the request (cut short, SPEC 4 cost rule)
@@ -206,9 +249,11 @@ export const agentService = {
           userId: job.userId,
           prompt: job.prompt,
           fileContext,
+          autoBuild: job.autoBuild ?? false,
         });
         blueprintId = result.blueprintId;
         messageId = result.replyMessageId;
+        blueprintVersion = result.blueprintVersion;
       } else {
         // One sandbox per project: build and edit runs of a project never overlap
         const result = await withProjectLock(job.projectId, () =>
@@ -228,12 +273,17 @@ export const agentService = {
       }
 
       await agentRepository.markRunSucceeded(job.runId);
+      const nextRun =
+        kind === "blueprint" && job.autoBuild && blueprintId
+          ? await startAutoBuild(job, blueprintId, blueprintVersion)
+          : null;
       await appendAndEmitRunEvent(job.runId, "done", {
         runId: job.runId,
         status: "succeeded",
         blueprintId,
         messageId,
         kind,
+        ...(nextRun ? { nextRun } : {}),
       });
 
       return { ok: true, runId: job.runId };

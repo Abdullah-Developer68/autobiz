@@ -386,7 +386,7 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     await queryClient.end({ timeout: 5 });
   }, 30_000);
 
-  it("runs the full inline pipeline, persists v1 blueprint + events in order, and supersedes v1 on re-prompt", async () => {
+  it("runs the full inline pipeline, auto-approves v1 and starts the build, then revises to v2", async () => {
     const startRes = await request(app)
       .post(`/api/projects/${projectId}/runs`)
       .set("Cookie", editorCookies)
@@ -427,7 +427,15 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     expect(firstTokenIdx).toBeGreaterThan(blueprintIdx);
     expect(doneIdx).toBeGreaterThan(firstTokenIdx);
 
-    // Verify version 1 blueprint persisted and project status updated to blueprint_ready.
+    // Build at once (SPEC 7 item 8): done hands over to an auto-started build run.
+    const donePayload = frames[doneIdx]!.data.payload as {
+      nextRun?: { runId: string; kind: string };
+    };
+    const nextRun = donePayload.nextRun;
+    expect(nextRun?.kind).toBe("build");
+    await waitForInlineRun(nextRun!.runId);
+
+    // Verify version 1 blueprint persisted and approved automatically.
     const bpList1 = await request(app)
       .get(`/api/projects/${projectId}/blueprints`)
       .set("Cookie", editorCookies);
@@ -436,7 +444,7 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     expect(ListBlueprintsResponseSchema.safeParse(bpList1.body).success).toBe(true);
     expect(bpList1.body.blueprints).toHaveLength(1);
     expect(bpList1.body.blueprints[0].version).toBe(1);
-    expect(bpList1.body.blueprints[0].status).toBe("draft");
+    expect(bpList1.body.blueprints[0].status).toBe("approved");
 
     // Verify chat threads and messages endpoints.
     const threadsRes = await request(app)
@@ -456,13 +464,14 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
       "assistant",
     ]);
 
-    // Re-prompt (FR4.4): generates version 2 and marks version 1 superseded.
+    // Blueprint revision (FR4.4): generates a version 2 draft; approved v1 stays until v2 is approved.
     const repromptRes = await request(app)
       .post(`/api/projects/${projectId}/runs`)
       .set("Cookie", editorCookies)
       .send({
         threadId: firstThreadId,
         prompt: "Add a loyalty points program to the bakery storefront",
+        target: "blueprint",
       });
 
     expect(repromptRes.status).toBe(202);
@@ -484,7 +493,7 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     const v2 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 2);
     const v1 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 1);
     expect(v2.status).toBe("draft");
-    expect(v1.status).toBe("superseded");
+    expect(v1.status).toBe("approved");
     secondBlueprintId = v2.id;
   }, 90_000);
 
