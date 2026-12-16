@@ -277,8 +277,11 @@ default; the primary action colour is the green `ab-accent` (#89C491) with dark 
 
 **Data sources.** Screens of the 30% modules use the real API (Section 8). Screens of later
 modules are complete, clickable UI driven by typed **sample data** in `apps/web/lib/sample/`
-(the "Crumb & Co." bakery story from the designs). Their write actions (deploy, publish, post,
-generate video, connect a social account, OAuth sign-in, password reset e-mail) show a toast
+(the "Crumb & Co." bakery story from the designs). Interactions that only change what is on
+screen work locally (switching tabs and views, opening dialogs and menus, selecting items,
+editing drafts, stepping through a sample session such as inserting a sample clip in the video
+editor). Actions that would reach an outside service (deploy, publish, post, schedule, generate
+or export video, connect a social account, OAuth sign-in, password-reset e-mail) show a toast
 naming the module that will deliver them, and never fake a success.
 
 ### 12.1 Shell and navigation
