@@ -19,6 +19,7 @@ import {
 import {
   useActiveThreadId,
   useChatActions,
+  useLastPrompt,
   useRunKind,
   useRunStatus,
   useRunSteps,
@@ -136,6 +137,7 @@ function useBuildSteps(): SandboxStep[] {
 function RebuildButton({ label }: { label: string }) {
   const projectId = useActiveProjectId();
   const threadId = useActiveThreadId();
+  const lastPrompt = useLastPrompt();
   const runStatus = useRunStatus();
   const { canEdit } = useActiveWorkspace();
   const { followRun } = useAgentRunner();
@@ -144,11 +146,14 @@ function RebuildButton({ label }: { label: string }) {
 
   const rebuild = async () => {
     try {
-      const run = await buildMutation.mutateAsync({ threadId: threadId ?? undefined });
+      const run = await buildMutation.mutateAsync({
+        threadId: threadId ?? undefined,
+        ...(lastPrompt ? { prompt: lastPrompt } : {}),
+      });
       followRun({
         runId: run.runId,
         threadId: run.threadId,
-        prompt: "Rebuild the website from the approved blueprint",
+        prompt: lastPrompt ?? "Rebuild the site",
         kind: "build",
       });
     } catch (err) {
@@ -172,7 +177,7 @@ function RebuildButton({ label }: { label: string }) {
   );
 }
 
-// Preview tab body for a project whose blueprint is approved
+// Preview tab body: the project's live site or its build, wake and error states
 export function SiteStage() {
   const { site, status, liveMessage, isLoading } = useStageState();
   const buildSteps = useBuildSteps();
@@ -246,10 +251,9 @@ export function SiteStage() {
       label="Not built"
       state={{
         kind: "suspended",
-        title: "No site yet",
-        body: "The blueprint is approved. Build the site to see it running here.",
+        title: "Nothing built yet",
+        body: "Describe what you want in the chat. Byte builds it and shows it here.",
       }}
-      actions={<RebuildButton label="Build site" />}
     />,
   );
 }

@@ -1,5 +1,5 @@
 // Shared agent run controller coordinating POST /runs and live SSE subscription across builder panes.
-// Blueprint runs fill the Blueprint tab; build/edit runs stream code and site status (SPEC 13).
+// Every run is a site build or edit and streams code and site status (SPEC 13).
 "use client";
 
 import { queryKeys, useStartAgentRun, type RunSubscription } from "@autobiz/api-client";
@@ -8,7 +8,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { subscribeToRun } from "@/lib/sse";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
-import { useBlueprintActions } from "@/stores/blueprint";
 import { useBuilderActions } from "@/stores/builder";
 import {
   useActiveThreadId,
@@ -51,7 +50,6 @@ export function useAgentRunner() {
 
   const { runStarted, stepEventReceived, tokenEventReceived, runSucceeded, runFailed } =
     useChatActions();
-  const { blueprintReceivedFromStream, liveBlueprintCleared } = useBlueprintActions();
   const { builderPanelModeChanged } = useLayoutActions();
   const {
     previewTabSelected,
@@ -71,7 +69,7 @@ export function useAgentRunner() {
   const followRun = useCallback(
     (first: FollowRunInput) => {
       if (!projectId) return;
-      // Follows one run; a blueprint run's done event may hand over to the auto build (SPEC 7.8)
+      // Follows one run from its first event until done or error
       const follow = (input: FollowRunInput): void => {
         closeActiveRunSubscription();
 
@@ -80,14 +78,11 @@ export function useAgentRunner() {
           element: input.element ?? null,
         });
 
-        const isSiteRun = input.kind !== "blueprint";
-        if (isSiteRun) {
-          liveRunCleared();
-          elementSelectEnded();
-          builderPanelModeChanged("split");
-          // A first build shows its progress and code; an edit keeps the live preview in view
-          previewTabSelected(input.kind === "build" ? "code" : "preview");
-        }
+        liveRunCleared();
+        elementSelectEnded();
+        builderPanelModeChanged("split");
+        // A first build shows its progress and code; an edit keeps the live preview in view
+        previewTabSelected(input.kind === "build" ? "code" : "preview");
 
         const refreshSite = () => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.site.detail(projectId) });
@@ -99,14 +94,6 @@ export function useAgentRunner() {
           },
           onToken: (payload) => {
             tokenEventReceived(payload.token);
-          },
-          onBlueprint: (payload) => {
-            blueprintReceivedFromStream(projectId, payload, input.prompt);
-            // A new blueprint opens the Preview tab, where the build shows next
-            builderPanelModeChanged("split");
-            previewTabSelected("preview");
-            void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
-            void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
           },
           onCode: (payload) => {
             codeStreamed(payload);
@@ -124,7 +111,7 @@ export function useAgentRunner() {
             runFailed(payload.code, payload.message);
             refreshSite();
             toastPushed({
-              title: isSiteRun ? "Byte could not update the site" : "Byte run failed",
+              title: "Byte could not update the site",
               description: payload.message,
               variant: "error",
             });
@@ -140,16 +127,13 @@ export function useAgentRunner() {
               queryKey: queryKeys.chat.messages(input.threadId),
             });
             void queryClient.invalidateQueries({ queryKey: queryKeys.chat.threads(projectId) });
-            void queryClient.invalidateQueries({ queryKey: queryKeys.blueprint.list(projectId) });
             void queryClient.invalidateQueries({ queryKey: queryKeys.project.detail(projectId) });
-            if (isSiteRun) refreshSite();
+            refreshSite();
             if (workspaceId) {
               void queryClient.invalidateQueries({
                 queryKey: queryKeys.project.list(workspaceId),
               });
             }
-            // Allow server cache to replace optimistic liveBlueprint once fetched.
-            setTimeout(() => liveBlueprintCleared(), 800);
             if (payload.nextRun) {
               follow({ ...payload.nextRun, prompt: "" });
             }
@@ -168,7 +152,6 @@ export function useAgentRunner() {
       runStarted,
       stepEventReceived,
       tokenEventReceived,
-      blueprintReceivedFromStream,
       builderPanelModeChanged,
       previewTabSelected,
       codeStreamed,
@@ -178,13 +161,12 @@ export function useAgentRunner() {
       elementSelectEnded,
       runFailed,
       runSucceeded,
-      liveBlueprintCleared,
       toastPushed,
     ],
   );
 
   const submitPrompt = useCallback(
-    async (rawPrompt: string, options: { target?: "blueprint" } = {}) => {
+    async (rawPrompt: string) => {
       const prompt = rawPrompt.trim();
       if (!projectId || !prompt || !canEdit || runStatus === "running") {
         return;
@@ -194,12 +176,9 @@ export function useAgentRunner() {
         return;
       }
 
-      // Composer extras ride along with chat prompts, not with blueprint-tab requests
-      const fromComposer = options.target !== "blueprint";
-      const attached = fromComposer
-        ? composerAttachments.flatMap((item) => (item.file ? [item.file] : []))
-        : [];
-      const element = fromComposer ? pickedElement : null;
+      // Composer extras ride along with the prompt
+      const attached = composerAttachments.flatMap((item) => (item.file ? [item.file] : []));
+      const element = pickedElement;
 
       closeActiveRunSubscription();
 
@@ -207,7 +186,6 @@ export function useAgentRunner() {
         const response = await startRunMutation.mutateAsync({
           threadId: activeThreadId ?? undefined,
           prompt,
-          target: options.target,
           attachmentIds: attached.length > 0 ? attached.map((file) => file.id) : undefined,
           element: element ?? undefined,
         });

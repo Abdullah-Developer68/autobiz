@@ -1,5 +1,5 @@
 // Short prompts for website code (cost rule, SPEC 4): one file, small context, clear limits.
-import type { Blueprint, PickedElement } from "@autobiz/types";
+import type { PickedElement } from "@autobiz/types";
 
 export const DOCS_MAX_CHARS = 4_000;
 const CODE_RULES =
@@ -33,30 +33,16 @@ function cut(text: string, max: number): string {
 }
 
 export function buildSitePrompt(input: {
-  blueprint: Blueprint;
-  request: string | null;
+  request: string;
   files: PromptFile[];
   imagePaths: string[];
 }): string {
-  const { blueprint } = input;
-  const sections = blueprint.pages
-    .slice(0, 6)
-    .map((page) => `- ${page.name}: ${cut(page.purpose, 90)}`)
-    .join("\n");
-  const features = blueprint.features
-    .slice(0, 6)
-    .map((feature) => feature.name)
-    .join(", ");
   const docs = formatDocuments(input.files);
   return [
-    `App: ${blueprint.appName} - ${cut(blueprint.summary, 240)}`,
-    `For: ${blueprint.targetUsers.slice(0, 4).join(", ")}`,
-    `Show these as sections:\n${sections}`,
-    features ? `Key features: ${features}` : "",
-    input.request ? `Founder notes: ${cut(input.request, 600)}` : "",
+    `Build this: ${cut(input.request, 1_500)}`,
     docs ? `Use facts from these files:\n${docs}` : "",
     formatImages(input.imagePaths),
-    "Build one landing page that presents this app.",
+    "Implement exactly what was asked as app/page.tsx. If it is an app (todo list, tracker, calculator...), make it work with React state.",
   ]
     .filter(Boolean)
     .join("\n\n");

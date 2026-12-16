@@ -12,10 +12,8 @@ import { dispatchAgentRunJob } from "../../jobs/index";
 import { logger } from "../../lib/logger";
 import { AppError } from "../../middleware/errors";
 import type { PersistedRunEvent } from "../../types/agent";
-import { blueprintRepository } from "../blueprint/repository";
 import { chatRepository } from "../chat/repository";
 import { filesRepository } from "../files/repository";
-import { formatDocuments } from "../site/prompts";
 import { runSiteGraph } from "../site/graph";
 import { siteRepository } from "../site/repository";
 import { withProjectLock } from "../site/service";
@@ -28,7 +26,6 @@ import {
   isTerminalRunEvent,
   subscribeToRunBus,
 } from "./events";
-import { runAgentGraph } from "./graph";
 import { agentRepository } from "./repository";
 
 const SSE_HEARTBEAT_INTERVAL_MS = 15_000;
@@ -50,52 +47,11 @@ function parseLastEventId(req: Request): number {
   return parsed;
 }
 
-// Picks the run kind (SPEC 7.7): blueprint tab requests and unapproved projects plan the app,
-// approved projects edit their site, or build it first when none exists yet.
-export async function chooseRunKind(
-  projectId: string,
-  target: "auto" | "blueprint" | undefined,
-): Promise<AgentRunKind> {
-  if (target === "blueprint") return "blueprint";
-  const approved = await blueprintRepository.findLatestApprovedByProject(projectId);
-  if (!approved) return "blueprint";
+// Picks the run kind (SPEC 7.7): edit an existing page, or build the first version of the site.
+// No blueprint runs are created any more; old blueprint rows stay readable.
+export async function chooseRunKind(projectId: string): Promise<AgentRunKind> {
   const site = await siteRepository.findByProject(projectId);
   return site?.files[PAGE_PATH] ? "edit" : "build";
-}
-
-// Approves the new blueprint and starts its build in the same thread; failures only log
-async function startAutoBuild(
-  job: AgentRunJobBody,
-  blueprintId: string,
-  version: number,
-): Promise<{ runId: string; threadId: string; kind: AgentRunKind } | null> {
-  try {
-    await blueprintRepository.approveBlueprint({
-      projectId: job.projectId,
-      blueprintId,
-      workspaceId: job.workspaceId,
-      actorId: job.userId,
-    });
-    telemetryService.track("blueprint_approved", {
-      distinctId: job.userId,
-      workspaceId: job.workspaceId,
-      properties: { projectId: job.projectId, blueprintId, version, auto: true },
-    });
-    const build = await agentService.startRun({
-      projectId: job.projectId,
-      workspaceId: job.workspaceId,
-      userId: job.userId,
-      threadId: job.threadId,
-      prompt: `Build the website from blueprint v${version}`,
-      forceKind: "build",
-      attachmentIds: job.attachmentIds ?? [],
-      hidePrompt: true,
-    });
-    return { runId: build.runId, threadId: build.threadId, kind: build.kind };
-  } catch (err) {
-    logger.error({ err, projectId: job.projectId }, "Could not start the automatic site build");
-    return null;
-  }
 }
 
 export const agentService = {
@@ -105,11 +61,10 @@ export const agentService = {
     userId: string;
     threadId?: string;
     prompt: string;
-    target?: "auto" | "blueprint";
     forceKind?: AgentRunKind;
     attachmentIds?: string[];
     element?: PickedElement;
-    // Server-started runs (auto build) keep the chat free of a made-up user message
+    // Server-started runs keep the chat free of a made-up user message
     hidePrompt?: boolean;
   }): Promise<StartAgentRunResponse> {
     const attachmentIds = [...new Set(input.attachmentIds ?? [])];
@@ -117,9 +72,9 @@ export const agentService = {
     if (attachedFiles.length !== attachmentIds.length) {
       throw new AppError(400, "VALIDATION_ERROR", "An attached file does not belong to this project");
     }
-    const kind = input.forceKind ?? (await chooseRunKind(input.projectId, input.target));
-    // A chat prompt on an unbuilt project plans and then builds at once (SPEC 7 item 8)
-    const autoBuild = !input.forceKind && kind === "blueprint" && input.target !== "blueprint";
+    // Only build or edit runs exist in the request path; a legacy "blueprint" kind becomes "build"
+    const requestedKind = input.forceKind ?? (await chooseRunKind(input.projectId));
+    const kind: AgentRunKind = requestedKind === "edit" ? "edit" : "build";
 
     let threadId = input.threadId;
     if (threadId) {
@@ -190,7 +145,6 @@ export const agentService = {
       kind,
       attachmentIds,
       element: input.element ?? null,
-      autoBuild,
     };
 
     try {
@@ -229,61 +183,30 @@ export const agentService = {
       return { ok: true, runId: job.runId };
     }
 
-    const kind = job.kind ?? "blueprint";
+    // Every job runs the site graph; a legacy "blueprint" job is treated as a first build
+    const kind = job.kind === "edit" ? "edit" : "build";
     try {
-      let blueprintId: string | null = null;
-      let messageId: string | null = null;
-      let blueprintVersion = 0;
-
-      if (kind === "blueprint") {
-        // Attached document text joins the request (cut short, SPEC 4 cost rule)
-        const files = await filesRepository.findManyInProject(job.projectId, job.attachmentIds ?? []);
-        const fileContext = formatDocuments(
-          files.map((file) => ({ name: file.name, kind: file.kind, text: file.text })),
-        );
-        const result = await runAgentGraph({
+      // One sandbox per project: build and edit runs of a project never overlap
+      const result = await withProjectLock(job.projectId, () =>
+        runSiteGraph({
           runId: job.runId,
           projectId: job.projectId,
           threadId: job.threadId,
           workspaceId: job.workspaceId,
           userId: job.userId,
           prompt: job.prompt,
-          fileContext,
-          autoBuild: job.autoBuild ?? false,
-        });
-        blueprintId = result.blueprintId;
-        messageId = result.replyMessageId;
-        blueprintVersion = result.blueprintVersion;
-      } else {
-        // One sandbox per project: build and edit runs of a project never overlap
-        const result = await withProjectLock(job.projectId, () =>
-          runSiteGraph({
-            runId: job.runId,
-            projectId: job.projectId,
-            threadId: job.threadId,
-            workspaceId: job.workspaceId,
-            userId: job.userId,
-            prompt: job.prompt,
-            kind,
-            attachmentIds: job.attachmentIds ?? [],
-            element: job.element ?? null,
-          }),
-        );
-        messageId = result.replyMessageId;
-      }
+          kind,
+          attachmentIds: job.attachmentIds ?? [],
+          element: job.element ?? null,
+        }),
+      );
 
       await agentRepository.markRunSucceeded(job.runId);
-      const nextRun =
-        kind === "blueprint" && job.autoBuild && blueprintId
-          ? await startAutoBuild(job, blueprintId, blueprintVersion)
-          : null;
       await appendAndEmitRunEvent(job.runId, "done", {
         runId: job.runId,
         status: "succeeded",
-        blueprintId,
-        messageId,
+        messageId: result.replyMessageId,
         kind,
-        ...(nextRun ? { nextRun } : {}),
       });
 
       return { ok: true, runId: job.runId };

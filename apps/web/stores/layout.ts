@@ -1,6 +1,7 @@
 // Layout domain store: responsive mobile sidebar drawer, popovers, dialogs, and builder panel mode.
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { CHAT_WIDTH, SIDEBAR_WIDTH, clampPaneWidth } from "@/lib/pane-size";
 import type { BuilderPanelMode } from "@/types/layout";
 
 type LayoutActions = {
@@ -18,6 +19,8 @@ type LayoutActions = {
   builderPanelModeChanged: (mode: BuilderPanelMode) => void;
   previewPanelVisibilityChanged: (visible: boolean) => void;
   projectVisited: (projectId: string) => void;
+  sidebarResized: (width: number) => void;
+  chatPaneResized: (width: number) => void;
   overlaysClosed: () => void;
 };
 
@@ -30,6 +33,9 @@ type LayoutState = {
   previewPanelVisible: boolean;
   // Last opened project, used by the Build mode button and the sidebar thread list
   lastProjectId: string | null;
+  // Desktop pane widths, dragged with the resize handles
+  sidebarWidth: number;
+  chatWidth: number;
   actions: LayoutActions;
 };
 
@@ -43,6 +49,8 @@ const useLayoutStore = create<LayoutState>()(
       builderPanelMode: "split",
       previewPanelVisible: false,
       lastProjectId: null,
+      sidebarWidth: SIDEBAR_WIDTH.defaultValue,
+      chatWidth: CHAT_WIDTH.defaultValue,
       actions: {
         sidebarOverlayOpened: () => set({ sidebarOverlayOpen: true }),
         sidebarOverlayClosed: () => set({ sidebarOverlayOpen: false, projectPickerOpen: false }),
@@ -80,6 +88,14 @@ const useLayoutStore = create<LayoutState>()(
               : { previewPanelVisible: false, sidebarOverlayOpen: false },
           ),
         projectVisited: (projectId) => set({ lastProjectId: projectId }),
+        sidebarResized: (width) =>
+          set({
+            sidebarWidth: clampPaneWidth(width, SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.max),
+          }),
+        chatPaneResized: (width) =>
+          set({
+            chatWidth: clampPaneWidth(width, CHAT_WIDTH.min, CHAT_WIDTH.max),
+          }),
         overlaysClosed: () =>
           set({ projectPickerOpen: false, workspaceMenuOpen: false, sidebarOverlayOpen: false }),
       },
@@ -94,7 +110,11 @@ const useLayoutStore = create<LayoutState>()(
         },
         removeItem: (key) => localStorage.removeItem(key),
       })),
-      partialize: (s) => ({ lastProjectId: s.lastProjectId }),
+      partialize: (s) => ({
+        lastProjectId: s.lastProjectId,
+        sidebarWidth: s.sidebarWidth,
+        chatWidth: s.chatWidth,
+      }),
       // Rehydrated by AppShell after hydration so server and client markup match
       skipHydration: true,
     },
@@ -113,4 +133,6 @@ export const useNewWorkspaceDialogOpen = () => useLayoutStore((s) => s.newWorksp
 export const useBuilderPanelMode = () => useLayoutStore((s) => s.builderPanelMode);
 export const usePreviewPanelVisible = () => useLayoutStore((s) => s.previewPanelVisible);
 export const useLastProjectId = () => useLayoutStore((s) => s.lastProjectId);
+export const useSidebarWidth = () => useLayoutStore((s) => s.sidebarWidth);
+export const useChatWidth = () => useLayoutStore((s) => s.chatWidth);
 export const useLayoutActions = () => useLayoutStore((s) => s.actions);

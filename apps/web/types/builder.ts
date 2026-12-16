@@ -1,6 +1,6 @@
 // Web-only builder types shared by the builder store, the builder sample data and the preview panel.
 
-export type PreviewTab = "preview" | "code" | "blueprint";
+export type PreviewTab = "preview" | "code";
 
 // Device menu options (builder-main.html "Device Menu")
 export type PreviewDevice =

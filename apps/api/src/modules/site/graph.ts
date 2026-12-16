@@ -1,7 +1,7 @@
 // LangGraph workflow for website build and edit runs (SPEC 13). Sandbox preparation and code
 // generation run in parallel, then the page is written, loaded and repaired once if it fails.
 import { randomUUID } from "node:crypto";
-import type { AgentRunKind, Blueprint, PickedElement } from "@autobiz/types";
+import type { AgentRunKind, PickedElement } from "@autobiz/types";
 import type { Sandbox } from "@daytonaio/sdk";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { streamText } from "ai";
@@ -11,9 +11,9 @@ import { logger } from "../../lib/logger";
 import { AppError } from "../../middleware/errors";
 import { appendAndEmitRunEvent } from "../agent/events";
 import { agentRepository } from "../agent/repository";
-import { blueprintRepository } from "../blueprint/repository";
 import { chatRepository } from "../chat/repository";
 import { filesRepository, type StoredProjectFile } from "../files/repository";
+import { projectRepository } from "../project/repository";
 import { telemetryService, type LlmTraceContext } from "../telemetry/service";
 import { cleanPage } from "./guards";
 import {
@@ -53,7 +53,6 @@ const SiteGraphState = Annotation.Root({
   element: Annotation<PickedElement | null>(),
 
   projectName: Annotation<string>(last(() => "")),
-  blueprint: Annotation<Blueprint | null>(last<Blueprint | null>(() => null)),
   promptFiles: Annotation<PromptFile[]>(last<PromptFile[]>(() => [])),
   images: Annotation<StoredProjectFile[]>(last<StoredProjectFile[]>(() => [])),
   currentCode: Annotation<string | null>(last<string | null>(() => null)),
@@ -137,12 +136,7 @@ async function streamCode(state: SiteState, prompt: string): Promise<string> {
 }
 
 async function readContextNode(state: SiteState): Promise<Partial<SiteState>> {
-  await emitStep(state.runId, "read_context", "started", "Reading the blueprint and your files");
-
-  const blueprintRecord = await blueprintRepository.findLatestApprovedByProject(state.projectId);
-  if (!blueprintRecord) {
-    throw new AppError(409, "BLUEPRINT_NOT_APPROVED", "Approve a blueprint before building the site");
-  }
+  await emitStep(state.runId, "read_context", "started", "Reading your request and files");
 
   // Builds read every project document; edits only the files sent with this message
   const projectFiles = await filesRepository.listByProject(state.projectId);
@@ -158,6 +152,7 @@ async function readContextNode(state: SiteState): Promise<Partial<SiteState>> {
 
   const site = await siteRepository.findByProject(state.projectId);
   const currentCode = site?.files[PAGE_PATH] ?? null;
+  const project = await projectRepository.findById(state.projectId);
 
   await siteRepository.upsert(state.projectId, { status: "building", error: null });
   await appendAndEmitRunEvent(state.runId, "site", { status: "building" });
@@ -167,12 +162,11 @@ async function readContextNode(state: SiteState): Promise<Partial<SiteState>> {
     state.runId,
     "read_context",
     "completed",
-    `Blueprint v${blueprintRecord.version}${docCount ? `, ${docCount} file${docCount === 1 ? "" : "s"}` : ""}`,
+    docCount ? `${docCount} file${docCount === 1 ? "" : "s"}` : "Your request",
   );
 
   return {
-    blueprint: blueprintRecord.content,
-    projectName: blueprintRecord.content.appName,
+    projectName: project?.name ?? "",
     promptFiles: documents
       .filter((d) => d.kind === "document")
       .map((d) => ({ name: d.name, kind: d.kind, text: d.text })),
@@ -199,8 +193,7 @@ async function generateCodeNode(state: SiteState): Promise<Partial<SiteState>> {
         imagePaths: imagePaths(state),
       })
     : buildSitePrompt({
-        blueprint: state.blueprint!,
-        request: state.kind === "build" ? null : state.prompt,
+        request: state.prompt,
         files: state.promptFiles,
         imagePaths: imagePaths(state),
       });

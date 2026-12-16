@@ -193,18 +193,12 @@ appointments, restaurant ordering, freelancer portfolio) with their embeddings, 
    body `{ threadId? }`) → blueprint `approved`, project `approved`, audit log, PostHog event,
    then a **build** run starts in that thread (Section 13) and the response returns its
    `{ runId, threadId }`.
-7. Run kinds: `blueprint` (steps above), `build` and `edit` (Section 13). `POST .../runs` picks
-   the kind: `target: "blueprint"` (blueprint tab requests) → blueprint; otherwise a project
-   whose blueprint is approved gets `edit` (or `build` when no site exists yet), any other
-   project gets `blueprint`. The body may carry `attachmentIds[]` (max 5 uploaded files) and
-   `element` (the element picked in the preview).
-8. **Build at once (no approval step).** A chat prompt that becomes a `blueprint` run (not a
-   `target: "blueprint"` revision) is an auto-build run: when the blueprint is saved, the server
-   approves it itself (same effects as item 6) and starts a `build` run in the same thread. That
-   build run stores no user message (the founder's prompt already shows), and the blueprint
-   run's `done` event carries `nextRun: { runId, threadId, kind }` so the web app follows the
-   build without a click. The blueprint reply ends with the fixed sentence "Building the live
-   site now. It will appear in the Preview tab." (streamed as a token; not for revisions).
+7. Run kinds: `build` and `edit` only (Section 13). Blueprint runs are no longer created;
+   existing blueprint rows stay readable. `POST .../runs` picks the kind: `edit` when the
+   project's site already has `app/page.tsx`, else `build`. The body may carry `attachmentIds[]`
+   (max 5 uploaded files) and `element` (the element picked in the preview).
+8. **Direct builds.** A prompt builds the site directly from the founder's words (no blueprint,
+   no approval).
 
 **BlueprintSchema** (in `packages/schemas/blueprint.ts`) describes the app to generate:
 `appName, summary, targetUsers[], stack: { frontend: "Next.js", backend: "Convex", auth: "Clerk" },
@@ -230,7 +224,7 @@ get-session, organization endpoints.
 | GET `/api/projects/:projectId/blueprints` | viewer | version history |
 | POST `/api/projects/:projectId/blueprints/:blueprintId/approve` | editor | approve |
 | GET/POST `/api/projects/:projectId/threads`, GET `/api/threads/:threadId/messages` | viewer / editor | chat threads |
-| POST `/api/projects/:projectId/runs` | editor | start agent run (202) `{ threadId?, prompt, target?, attachmentIds?, element? }` → `{ runId, threadId, kind }` |
+| POST `/api/projects/:projectId/runs` | editor | start agent run (202) `{ threadId?, prompt, attachmentIds?, element? }` → `{ runId, threadId, kind }` |
 | GET/POST `/api/projects/:projectId/files` | viewer / editor | list / upload files (multipart field `files`, max 5 files, 10 MB each) |
 | GET `/api/files/:fileId/content` | viewer | file bytes (images in chat chips) |
 | GET `/api/projects/:projectId/site` | viewer | website state + generated files; `?wake=1` restarts a stopped sandbox |
@@ -348,21 +342,15 @@ The Expo mobile screens (`ui_mm1`–`ui_mm5`) belong to Module 11 and are not pa
 - **Chat only** (preview panel closed): full-width chat, max content width 776 px, top bar with
   mode rail pill, thread title switcher, history, new chat, preview-panel toggle.
 - **Chat + preview**: chat column 400 px, preview panel fills the rest. Panel tabs: Preview
-  (globe) and Code (`</>`); the Blueprint tab is hidden from the toolbar for now and opens only
-  from "Review blueprint". New blueprints and new projects open on Preview. Toolbar: back, reload, select element, comment, device menu
+  (globe) and Code (`</>`). New projects open on Preview. Toolbar: back, reload, select element, comment, device menu
   (desktop / mobile), share, publish (rocket, opens the deploy sheet; tooltip "Publish").
-- **Blueprint view** (real, reached via "Review blueprint"): title + status pill ("Ready for review" / "Approved"), version
-  switcher, compare, Pages & routes, Data tables, Roles & access, "Changed since vN", change
-  request input, Regenerate, Approve and build.
 - Agent run progress renders as the "Building your app n/N" card (one row per run step with
   done time / spinner / queued); suggestion chips under the last reply.
 - **Preview tab** (real): the project's site in an iframe (`<PREVIEW_URL>/preview/<projectId>/`), framed
-  as desktop or inside the phone frame for mobile devices; states "Planning your app" (blueprint run
-  in progress), "Building"
-  (live step list), "Waking sandbox", "Build failed" (Retry). No hard-coded storefront.
-- **No approval step** (Section 7 item 8): a prompt builds the site at once. The Preview empty
-  state shows "Planning your app" while the blueprint run works, then the build. Older projects
-  left with only a draft blueprint get a "Build site" button there (approves and builds).
+  as desktop or inside the phone frame for mobile devices; states "Nothing built yet", "Building"
+  (live step list), "Waking sandbox", "Build failed" (Rebuild site). No hard-coded storefront.
+- **Resizable panes**: drag the sidebar edge (200-360px) and the chat/preview divider (300-720px,
+  preview keeps >=360px); double-click resets; widths persist; lg+ only.
 - **Code tab** (real): the generated files; while a build or edit streams, `app/page.tsx` fills
   in live.
 - **Select element**: the toolbar toggle turns on picking in the iframe (hover outline, click
@@ -393,8 +381,9 @@ generated code never runs on the API origin; cookies are stripped in both direct
 responses may only be framed by `WEB_ORIGIN` (`frame-ancestors`). The web iframe is also
 sandboxed (`allow-scripts allow-same-origin allow-forms allow-popups`, no top navigation).
 
-**Build run** (`kind: build`) steps: `read_context` (approved blueprint + uploaded files) →
-`generate_code` (one LLM call, streamed to the Code tab as `code` events) → `prepare_sandbox`
+**Build run** (`kind: build`) steps: `read_context` (reads the prompt and uploaded files, no
+blueprint) → `generate_code` (one LLM call, streamed to the Code tab as `code` events) →
+`prepare_sandbox`
 (create or start, write the template, `npm install` once) → `write_files` → `start_preview`
 (start `next dev` if needed and load the page; on a compile error, one repair call with the
 error text) → `reply` (templated). A `site` event carries the new state; `done` ends the run.

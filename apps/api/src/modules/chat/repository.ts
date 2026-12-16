@@ -103,6 +103,29 @@ export const chatRepository = {
     return rows.map(toChatMessage);
   },
 
+  async findLatestUserMessageByThread(threadId: string): Promise<ChatMessage | null> {
+    const [row] = await db
+      .select()
+      .from(chatMessages)
+      .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.role, "user")))
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(1);
+
+    return row ? toChatMessage(row) : null;
+  },
+
+  async findLatestUserMessageByProject(projectId: string): Promise<ChatMessage | null> {
+    const [row] = await db
+      .select({ message: chatMessages })
+      .from(chatMessages)
+      .innerJoin(chatThreads, eq(chatMessages.threadId, chatThreads.id))
+      .where(and(eq(chatThreads.projectId, projectId), eq(chatMessages.role, "user")))
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(1);
+
+    return row ? toChatMessage(row.message) : null;
+  },
+
   async createMessage(input: {
     id?: string;
     threadId: string;

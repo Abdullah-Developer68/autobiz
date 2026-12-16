@@ -4,18 +4,18 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Repositories are mocked so chooseRunKind needs no database
-const findLatestApprovedByProject = vi.fn();
 const findByProject = vi.fn();
-vi.mock("../modules/blueprint/repository", () => ({
-  blueprintRepository: { findLatestApprovedByProject },
-}));
 vi.mock("../modules/site/repository", () => ({ siteRepository: { findByProject } }));
 
 const { classifyUpload, extractDocumentText } = await import("../modules/files/parse");
 const { cleanPage } = await import("../modules/site/guards");
-const { DOCS_MAX_CHARS, buildEditPrompt, formatDocuments, siteSystemPrompt } = await import(
-  "../modules/site/prompts"
-);
+const {
+  DOCS_MAX_CHARS,
+  buildEditPrompt,
+  buildSitePrompt,
+  formatDocuments,
+  siteSystemPrompt,
+} = await import("../modules/site/prompts");
 const { chooseRunKind } = await import("../modules/agent/service");
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name));
@@ -108,25 +108,33 @@ describe("prompt limits (cost rule)", () => {
     expect(prompt).toContain('<h1 class="x">Hi</h1>');
     expect(prompt).toContain("Make it green");
   });
+
+  it("builds the site prompt straight from the request, docs and images", () => {
+    const prompt = buildSitePrompt({
+      request: "Build a bakery with pickup slots",
+      files: [{ name: "menu.txt", kind: "document", text: "Croissant 3 dollars" }],
+      imagePaths: ["/preview/p1/uploads/logo.png"],
+    });
+    expect(prompt).toContain("Build this: Build a bakery with pickup slots");
+    expect(prompt).toContain("Use facts from these files:");
+    expect(prompt).toContain("Croissant 3 dollars");
+    expect(prompt).toContain("/preview/p1/uploads/logo.png");
+    expect(prompt).toContain("Implement exactly what was asked as app/page.tsx.");
+  });
 });
 
 describe("chooseRunKind", () => {
   beforeEach(() => {
-    findLatestApprovedByProject.mockReset();
     findByProject.mockReset();
   });
 
-  it("asks for a blueprint until one is approved", async () => {
-    findLatestApprovedByProject.mockResolvedValue(null);
-    await expect(chooseRunKind("p1", undefined)).resolves.toBe("blueprint");
-    await expect(chooseRunKind("p1", "blueprint")).resolves.toBe("blueprint");
+  it("builds when the project has no site yet", async () => {
+    findByProject.mockResolvedValue(null);
+    await expect(chooseRunKind("p1")).resolves.toBe("build");
   });
 
-  it("builds first, then edits once a page exists", async () => {
-    findLatestApprovedByProject.mockResolvedValue({ id: "b1" });
-    findByProject.mockResolvedValue(null);
-    await expect(chooseRunKind("p1", "auto")).resolves.toBe("build");
+  it("edits once the site has app/page.tsx", async () => {
     findByProject.mockResolvedValue({ files: { "app/page.tsx": "x" } });
-    await expect(chooseRunKind("p1", "auto")).resolves.toBe("edit");
+    await expect(chooseRunKind("p1")).resolves.toBe("edit");
   });
 });

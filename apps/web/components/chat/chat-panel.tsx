@@ -3,8 +3,11 @@
 "use client";
 
 import { useThreadMessages } from "@autobiz/api-client";
+import type { CSSProperties } from "react";
+import { maxChatPaneWidth, useViewportWidth } from "@/lib/pane-size";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useOptimisticUserMessage, useRunError, useRunStatus } from "@/stores/chat";
+import { useChatWidth, useSidebarWidth } from "@/stores/layout";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { ChatHeader, PreviewExpandPill } from "./chat-header";
@@ -16,6 +19,10 @@ export function ChatPanel({ layout }: { layout: "full" | "split" }) {
   const optimistic = useOptimisticUserMessage();
   const runError = useRunError();
   const messagesQuery = useThreadMessages(threadId);
+  const chatWidth = useChatWidth();
+  const sidebarWidth = useSidebarWidth();
+  const viewportWidth = useViewportWidth();
+  const splitChatWidth = Math.min(chatWidth, maxChatPaneWidth(viewportWidth, sidebarWidth));
 
   const messageCount = messagesQuery.data?.messages.length ?? 0;
   const isEmpty =
@@ -28,10 +35,15 @@ export function ChatPanel({ layout }: { layout: "full" | "split" }) {
   return (
     <section
       aria-label="Chat with Byte"
+      style={
+        layout === "split"
+          ? ({ "--chat-w": `${splitChatWidth}px` } as CSSProperties)
+          : undefined
+      }
       className={cn(
         "relative flex h-full min-w-0 flex-col bg-ab-bg",
         layout === "split"
-          ? "w-full shrink-0 border-ab-line lg:w-[340px] xl:w-[388px] lg:border-r"
+          ? "w-full shrink-0 border-ab-line lg:w-[var(--chat-w)] lg:border-r"
           : "w-full flex-1",
       )}
     >

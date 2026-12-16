@@ -39,6 +39,7 @@ export const GetSiteResponseSchema = z.object({
 
 export const BuildSiteBodySchema = z.object({
   threadId: UuidSchema.optional(),
+  prompt: z.string().trim().min(1).max(4000).optional(),
 });
 
 export const BuildSiteResponseSchema = z.object({

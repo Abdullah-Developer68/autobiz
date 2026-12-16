@@ -40,11 +40,6 @@ const AgentGraphState = Annotation.Root({
     reducer: (_prev, next) => next,
     default: () => "",
   }),
-  // The site build starts right after this run (SPEC 7 item 8)
-  autoBuild: Annotation<boolean>({
-    reducer: (_prev, next) => next,
-    default: () => false,
-  }),
 
   existingBlueprint: Annotation<Blueprint | null>({
     reducer: (_prev, next) => next,
@@ -420,27 +415,15 @@ async function replyNode(state: GraphState): Promise<Partial<GraphState>> {
   }
 
   const trimmedReply = fullReply.trim();
-  let finalContent: string;
+  let finalContent = trimmedReply;
 
   if (trimmedReply.length === 0) {
     // Templated fallback when the model returned no text
-    finalContent = state.autoBuild
-      ? `Planned ${state.validatedBlueprint.appName}. Building the live site now. It will appear in the Preview tab.`
-      : `Created blueprint v${state.blueprintVersion} for ${state.validatedBlueprint.appName}.`;
+    finalContent = `Created blueprint v${state.blueprintVersion} for ${state.validatedBlueprint.appName}.`;
     await appendAndEmitRunEvent(state.runId, "token", {
       token: finalContent,
       messageId,
     });
-  } else if (state.autoBuild) {
-    // Fixed sentence after the model reply, streamed as one more token
-    const buildSentence = "\n\nBuilding the live site now. It will appear in the Preview tab.";
-    finalContent = `${trimmedReply}${buildSentence}`;
-    await appendAndEmitRunEvent(state.runId, "token", {
-      token: buildSentence,
-      messageId,
-    });
-  } else {
-    finalContent = trimmedReply;
   }
 
   await chatRepository.createMessage({
@@ -484,7 +467,6 @@ export type AgentGraphInput = {
   userId: string;
   prompt: string;
   fileContext?: string;
-  autoBuild?: boolean;
 };
 
 export type AgentGraphResult = {

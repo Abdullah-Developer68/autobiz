@@ -2,7 +2,6 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import {
   ApproveBlueprintResponseSchema,
-  ListBlueprintsResponseSchema,
   ListMessagesResponseSchema,
   ListThreadsResponseSchema,
   StartAgentRunResponseSchema,
@@ -17,12 +16,41 @@ import { OPENROUTER_BASE_URL } from "../ai/index";
 import { createApp } from "../app";
 import { env } from "../config/env";
 import { db, queryClient } from "../db/client";
-import { auditLogs, projects, users, workspaceMembers, workspaces } from "../db/schema/index";
+import {
+  auditLogs,
+  blueprints,
+  projects,
+  users,
+  workspaceMembers,
+  workspaces,
+} from "../db/schema/index";
 import { getAgentRunJobUrl, waitForInlineRun } from "../jobs/index";
 
-// Approval queues a site build; keep Daytona out of this test
+// Stub the site graph: no Daytona sandbox or LLM calls. Emits the six build steps,
+// saves the assistant reply, and returns its id.
 vi.mock("../modules/site/graph", () => ({
-  runSiteGraph: vi.fn(async () => ({ replyMessageId: null })),
+  runSiteGraph: vi.fn(async (input: { runId: string; threadId: string }) => {
+    const { appendAndEmitRunEvent } = await import("../modules/agent/events");
+    const { chatRepository } = await import("../modules/chat/repository");
+    const steps = [
+      "read_context",
+      "generate_code",
+      "prepare_sandbox",
+      "write_files",
+      "start_preview",
+      "reply",
+    ];
+    for (const step of steps) {
+      await appendAndEmitRunEvent(input.runId, "step", { step, status: "completed" });
+    }
+    const message = await chatRepository.createMessage({
+      threadId: input.threadId,
+      role: "assistant",
+      content: "Built your site.",
+      runId: input.runId,
+    });
+    return { replyMessageId: message.id };
+  }),
 }));
 
 const hasDatabase = Boolean(env.DATABASE_URL);
@@ -386,26 +414,23 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     await queryClient.end({ timeout: 5 });
   }, 30_000);
 
-  it("runs the full inline pipeline, auto-approves v1 and starts the build, then revises to v2", async () => {
+  it("runs the inline build pipeline and streams events in order", async () => {
     const startRes = await request(app)
       .post(`/api/projects/${projectId}/runs`)
       .set("Cookie", editorCookies)
-      .send({ prompt: "Build a neighborhood bakery storefront with pickup time slots" });
+      .send({
+        prompt: "Build a neighborhood bakery storefront with pickup time slots",
+      });
 
     expect(startRes.status).toBe(202);
     expect(StartAgentRunResponseSchema.safeParse(startRes.body).success).toBe(true);
+    expect(startRes.body.kind).toBe("build");
     firstRunId = startRes.body.runId;
     firstThreadId = startRes.body.threadId;
 
     await waitForInlineRun(firstRunId);
 
-    // Verify OpenRouter fallback models array was sent on chat requests.
-    expect(observedChatPayloads.length).toBeGreaterThan(0);
-    const firstChatPayload = observedChatPayloads[0];
-    expect(Array.isArray(firstChatPayload?.models)).toBe(true);
-    expect((firstChatPayload?.models as string[]).length).toBeGreaterThanOrEqual(2);
-
-    // Verify SSE stream returns events in expected order: step..., blueprint, token..., done.
+    // SSE stream: six step events in order, then done.
     const sseRes = await request(app)
       .get(`/api/runs/${firstRunId}/events`)
       .set("Cookie", editorCookies);
@@ -416,37 +441,10 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
     const frames = parseSseFrames(sseRes.text);
     const types = frames.map((f) => f.event);
     expect(types[0]).toBe("step");
-    expect(types).toContain("blueprint");
-    expect(types).toContain("token");
+    expect(types.filter((type) => type === "step")).toHaveLength(6);
     expect(types[types.length - 1]).toBe("done");
 
-    const blueprintIdx = types.indexOf("blueprint");
-    const firstTokenIdx = types.indexOf("token");
-    const doneIdx = types.indexOf("done");
-    expect(blueprintIdx).toBeGreaterThan(0);
-    expect(firstTokenIdx).toBeGreaterThan(blueprintIdx);
-    expect(doneIdx).toBeGreaterThan(firstTokenIdx);
-
-    // Build at once (SPEC 7 item 8): done hands over to an auto-started build run.
-    const donePayload = frames[doneIdx]!.data.payload as {
-      nextRun?: { runId: string; kind: string };
-    };
-    const nextRun = donePayload.nextRun;
-    expect(nextRun?.kind).toBe("build");
-    await waitForInlineRun(nextRun!.runId);
-
-    // Verify version 1 blueprint persisted and approved automatically.
-    const bpList1 = await request(app)
-      .get(`/api/projects/${projectId}/blueprints`)
-      .set("Cookie", editorCookies);
-
-    expect(bpList1.status).toBe(200);
-    expect(ListBlueprintsResponseSchema.safeParse(bpList1.body).success).toBe(true);
-    expect(bpList1.body.blueprints).toHaveLength(1);
-    expect(bpList1.body.blueprints[0].version).toBe(1);
-    expect(bpList1.body.blueprints[0].status).toBe("approved");
-
-    // Verify chat threads and messages endpoints.
+    // Chat thread and messages: the prompt plus the assistant reply.
     const threadsRes = await request(app)
       .get(`/api/projects/${projectId}/threads`)
       .set("Cookie", editorCookies);
@@ -464,37 +462,12 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
       "assistant",
     ]);
 
-    // Blueprint revision (FR4.4): generates a version 2 draft; approved v1 stays until v2 is approved.
-    const repromptRes = await request(app)
-      .post(`/api/projects/${projectId}/runs`)
-      .set("Cookie", editorCookies)
-      .send({
-        threadId: firstThreadId,
-        prompt: "Add a loyalty points program to the bakery storefront",
-        target: "blueprint",
-      });
-
-    expect(repromptRes.status).toBe(202);
-    expect(repromptRes.body.threadId).toBe(firstThreadId);
-    await waitForInlineRun(repromptRes.body.runId);
-
-    // Verify the existing v1 blueprint was passed to the LLM during revision.
-    const structuredPayloads = observedChatPayloads.filter((p) => Boolean(p.response_format));
-    expect(structuredPayloads.length).toBeGreaterThanOrEqual(2);
-    const secondStructuredStr = JSON.stringify(structuredPayloads[1]);
-    expect(secondStructuredStr).toContain("SweetRise Bakery");
-
-    const bpList2 = await request(app)
-      .get(`/api/projects/${projectId}/blueprints`)
-      .set("Cookie", editorCookies);
-
-    expect(bpList2.status).toBe(200);
-    expect(bpList2.body.blueprints).toHaveLength(2);
-    const v2 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 2);
-    const v1 = bpList2.body.blueprints.find((b: { version: number }) => b.version === 1);
-    expect(v2.status).toBe("draft");
-    expect(v1.status).toBe("approved");
-    secondBlueprintId = v2.id;
+    // No blueprints may be created for the project.
+    const blueprintRows = await db
+      .select({ id: blueprints.id })
+      .from(blueprints)
+      .where(eq(blueprints.projectId, projectId));
+    expect(blueprintRows).toHaveLength(0);
   }, 90_000);
 
   it("replays only newer SSE events after Last-Event-ID header and lastEventId query param", async () => {
@@ -530,6 +503,20 @@ describeWithDb("Module 1 & 2 agent runtime, blueprint, chat, SSE, and RBAC integ
   }, 30_000);
 
   it("enforces RBAC (ATC-16): viewer cannot start runs, create threads, or approve; editor can approve with audit log", async () => {
+    // The approve target is inserted directly: no blueprint runs are generated any more
+    const [blueprintRow] = await db
+      .insert(blueprints)
+      .values({
+        projectId,
+        version: 1,
+        status: "draft",
+        sourcePrompt: "Build a neighborhood bakery storefront",
+        content: BLUEPRINT_V1,
+        createdBy: editorUserId,
+      })
+      .returning({ id: blueprints.id });
+    secondBlueprintId = blueprintRow!.id;
+
     const viewerRunRes = await request(app)
       .post(`/api/projects/${projectId}/runs`)
       .set("Cookie", viewerCookies)

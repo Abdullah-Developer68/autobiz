@@ -242,7 +242,7 @@ export function ChatComposer({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-[248px]">
-            <DropdownMenuItem checked description="Plan the app, then build and edit the live site">
+            <DropdownMenuItem checked description="Builds and edits the live site from your prompt">
               Build
             </DropdownMenuItem>
             <DropdownMenuItem disabled description="Ask questions without changing anything">

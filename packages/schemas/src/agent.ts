@@ -47,8 +47,7 @@ export const PROMPT_MAX_LENGTH = 4000;
 export const StartAgentRunBodySchema = z.object({
   threadId: UuidSchema.optional(),
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
-  // "blueprint" forces a blueprint revision (blueprint tab); otherwise the server picks the kind
-  target: z.enum(["auto", "blueprint"]).optional(),
+  // Unknown keys such as the old `target` are ignored; the server picks build or edit
   attachmentIds: z.array(UuidSchema).max(FILES_PER_UPLOAD).optional(),
   element: PickedElementSchema.optional(),
 });
@@ -73,8 +72,8 @@ export const AgentRunJobBodySchema = z.object({
   kind: AgentRunKindSchema.default("blueprint"),
   attachmentIds: z.array(UuidSchema).max(FILES_PER_UPLOAD).default([]),
   element: PickedElementSchema.nullable().default(null),
-  // Blueprint run that approves itself and starts the build (SPEC 7 item 8)
-  autoBuild: z.boolean().default(false),
+  // Kept for compatibility; chat prompts now build the site directly
+  autoBuild: z.boolean().optional(),
 });
 
 export const AgentRunJobResponseSchema = z.object({

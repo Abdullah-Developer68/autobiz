@@ -1,8 +1,8 @@
 // Right-hand Builder preview panel: 61px toolbar (tabs, navigation, element picker, device menu,
-// share, publish rocket tooltip) and framed content stage (live site, Mobile, Sandbox, Code, Blueprint).
+// share, publish rocket tooltip) and framed content stage (live site, Mobile, Sandbox, Code).
 "use client";
 
-import { useBlueprints, useProject, useSite } from "@autobiz/api-client";
+import { useProject, useSite } from "@autobiz/api-client";
 import {
   ArrowLeft,
   Check,
@@ -23,18 +23,11 @@ import {
   Tablet,
   type LucideIcon,
 } from "lucide-react";
-import { useMemo } from "react";
-import { BlueprintPanel } from "@/components/blueprint";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { previewSrc } from "@/lib/preview";
-import { useIsSampleProject } from "@/lib/sample/builder";
 import { useModuleToast } from "@/lib/sample/modules";
-import { useAgentRunner } from "@/lib/use-agent-runner";
-import { useActiveWorkspace } from "@/lib/use-active-workspace";
-import { useApproveAndBuild } from "@/lib/use-approve-and-build";
 import { cn } from "@/lib/utils";
-import { useLiveBlueprint } from "@/stores/blueprint";
 import {
   useBuilderActions,
   useElementSelectActive,
@@ -50,7 +43,7 @@ import { useToastActions } from "@/stores/toast";
 import type { PreviewDevice, PreviewTab } from "@/types/builder";
 import { CodeView } from "./code-view";
 import { MobilePreview } from "./mobile-preview";
-import { SandboxStateCard, SandboxStatesGrid, StateCardButton } from "./sandbox-states";
+import { SandboxStatesGrid } from "./sandbox-states";
 import { SiteStage } from "./site-stage";
 
 const DEVICE_OPTIONS: ReadonlyArray<{ id: PreviewDevice; label: string; Icon: LucideIcon }> = [
@@ -82,35 +75,13 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
   const { builderPanelModeChanged, sidebarOverlayOpened } = useLayoutActions();
   const { toastPushed } = useToastActions();
   const moduleToast = useModuleToast();
-  const isSample = useIsSampleProject(projectId);
-  const liveBlueprint = useLiveBlueprint();
-  const { canEdit } = useActiveWorkspace();
-  const { isRunning } = useAgentRunner();
-  const { approveAndBuild, isPending: approvePending } = useApproveAndBuild(projectId);
 
   const projectQuery = useProject(projectId);
-  const blueprintsQuery = useBlueprints(projectId);
   const siteQuery = useSite(projectId, { wake: true });
   const siteReady = siteQuery.data?.site.status === "ready";
   const previewPath = siteQuery.data?.site.previewPath ?? null;
 
   const projectName = projectQuery.data?.project.name ?? "Crumb & Co.";
-  const hasApprovedBlueprint = Boolean(
-    liveBlueprint?.status === "approved" ||
-      projectQuery.data?.latestBlueprint?.status === "approved" ||
-      blueprintsQuery.data?.blueprints.some((b) => b.status === "approved"),
-  );
-
-  // Newest draft (persisted or streamed) the founder can approve and build
-  const draftBlueprint = useMemo(() => {
-    const list = [...(blueprintsQuery.data?.blueprints ?? [])];
-    if (liveBlueprint && !list.some((b) => b.id === liveBlueprint.id)) {
-      list.push(liveBlueprint);
-    }
-    return (
-      list.filter((b) => b.status === "draft").sort((a, b) => b.version - a.version)[0] ?? null
-    );
-  }, [blueprintsQuery.data?.blueprints, liveBlueprint]);
 
   const activeDeviceOption = DEVICE_OPTIONS.find((d) => d.id === device) ?? DEVICE_OPTIONS[0]!;
   const ActiveDeviceIcon = activeDeviceOption.Icon;
@@ -156,7 +127,7 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
           <ChevronsRight className="size-4" aria-hidden="true" />
         </button>
 
-        {/* Preview / Code segmented pill; the blueprint opens from "Review blueprint" */}
+        {/* Preview / Code segmented pill */}
         <div
           role="tablist"
           aria-label="Workspace view"
@@ -326,56 +297,17 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
         </div>
       </div>
 
-      {/* Framed preview / blueprint / code stage */}
+      {/* Framed preview / code stage */}
       <div className="flex min-h-0 flex-1 overflow-hidden p-3">
         <div
           key={reloadKey}
           className="@container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-ab-line bg-[#141414]"
         >
-          {previewTab === "blueprint" && <BlueprintPanel />}
           {previewTab === "code" && <CodeView />}
           {previewTab === "preview" &&
             (previewView === "sandbox-states" ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <SandboxStatesGrid />
-              </div>
-            ) : !isSample && !hasApprovedBlueprint ? (
-              <div className="flex flex-1 items-center justify-center p-6">
-                <SandboxStateCard
-                  className="w-full max-w-[440px]"
-                  host={`${projectName.toLowerCase().replace(/[^a-z0-9]+/g, "") || "app"}.autobiz.app`}
-                  label={isRunning ? "Planning" : "Not started"}
-                  state={
-                    isRunning
-                      ? {
-                          kind: "building",
-                          title: "Planning your app",
-                          body: "Byte is planning the pages and data. The build starts right after and shows here.",
-                        }
-                      : draftBlueprint
-                        ? {
-                            kind: "suspended",
-                            title: "Ready to build",
-                            body: "This project has a plan but no site yet.",
-                          }
-                        : {
-                            kind: "suspended",
-                            title: "Nothing built yet",
-                            body: "Describe your app in the chat and Byte builds it here.",
-                          }
-                  }
-                  actions={
-                    // Older projects left with only a draft plan (SPEC 12.3)
-                    !isRunning && draftBlueprint ? (
-                      <StateCardButton
-                        onClick={() => void approveAndBuild(draftBlueprint)}
-                        disabled={!canEdit || approvePending}
-                      >
-                        Build site
-                      </StateCardButton>
-                    ) : undefined
-                  }
-                />
               </div>
             ) : isMobile ? (
               <MobilePreview />

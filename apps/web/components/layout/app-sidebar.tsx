@@ -6,13 +6,14 @@ import { useProjects, useThreads } from "@autobiz/api-client";
 import { MessagesSquare, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import type { CSSProperties } from "react";
 import { formatShortRelative } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { useAppMode } from "@/lib/use-app-mode";
 import { useNewThread } from "@/lib/use-new-thread";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useChatActions } from "@/stores/chat";
-import { useLastProjectId, useLayoutActions } from "@/stores/layout";
+import { useLastProjectId, useLayoutActions, useSidebarWidth } from "@/stores/layout";
 import { useActiveProjectId } from "@/stores/project";
 import { MODE_META, MODE_ORDER } from "./mode-icons";
 import { ProjectPickerPopover } from "./project-picker-popover";
@@ -164,12 +165,19 @@ export function AppSidebar({
   className?: string;
 }) {
   const { sidebarOverlayClosed } = useLayoutActions();
+  const sidebarWidth = useSidebarWidth();
 
   return (
     <aside
       aria-label="Primary navigation"
+      style={
+        variant === "docked"
+          ? ({ "--sidebar-w": `${sidebarWidth}px` } as CSSProperties)
+          : undefined
+      }
       className={cn(
         "flex h-full w-[248px] shrink-0 flex-col gap-2.5 border-r border-ab-line bg-ab-bg px-3 py-3.5",
+        variant === "docked" && "lg:w-[var(--sidebar-w)]",
         variant === "overlay" && "shadow-[12px_0_40px_#00000099]",
         className,
       )}

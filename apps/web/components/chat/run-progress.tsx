@@ -37,6 +37,7 @@ function toRow(step: RunStepProgress): ProgressRow {
   }
 }
 
+// Old blueprint runs still have kind "blueprint" in the DB, so their title stays mapped
 const TITLES = {
   blueprint: { running: "Drafting your blueprint", done: "Blueprint drafted" },
   build: { running: "Building your site", done: "Site is live" },
@@ -46,7 +47,7 @@ const TITLES = {
 export function RunProgressCard() {
   const steps = useRunSteps();
   const status = useRunStatus();
-  const kind = useRunKind() ?? "blueprint";
+  const kind = useRunKind() ?? "build";
   if (steps.length === 0) return null;
   const title =
     status === "running"

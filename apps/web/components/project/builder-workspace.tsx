@@ -1,17 +1,18 @@
 // Project builder coordinator syncing projectId, threads, pending prompt, chat/preview split panes,
-// blueprint auto-reveal for real projects, and the DeploySheet.
+// desktop pane resizing, and the DeploySheet.
 "use client";
 
-import { useBlueprints, useProject, useThreads } from "@autobiz/api-client";
+import { useProject, useThreads } from "@autobiz/api-client";
 import { Globe, MessageSquare } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DeploySheet, PreviewPanel } from "@/components/builder";
 import { ChatPanel } from "@/components/chat";
+import { ResizeHandle } from "@/components/ui/resize-handle";
+import { CHAT_WIDTH, maxChatPaneWidth, useViewportWidth } from "@/lib/pane-size";
 import { useIsSampleProject } from "@/lib/sample/builder";
 import { closeActiveRunSubscription, useAgentRunner } from "@/lib/use-agent-runner";
 import { cn } from "@/lib/utils";
-import { useBlueprintActions, useLiveBlueprint } from "@/stores/blueprint";
 import { useBuilderActions } from "@/stores/builder";
 import {
   useActiveThreadId,
@@ -19,7 +20,12 @@ import {
   usePendingInitialPrompt,
   useRunStatus,
 } from "@/stores/chat";
-import { useBuilderPanelMode, useLayoutActions } from "@/stores/layout";
+import {
+  useBuilderPanelMode,
+  useChatWidth,
+  useLayoutActions,
+  useSidebarWidth,
+} from "@/stores/layout";
 import { useProjectActions } from "@/stores/project";
 
 export function BuilderWorkspace({ projectId }: { projectId: string }) {
@@ -31,7 +37,6 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     composerInputChanged,
     initialPromptConsumed,
   } = useChatActions();
-  const { blueprintProjectReset } = useBlueprintActions();
   const {
     builderReset,
     previewTabSelected,
@@ -39,7 +44,7 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     sandboxStatesShown,
     deploySheetOpened,
   } = useBuilderActions();
-  const { builderPanelModeChanged, projectVisited, previewPanelVisibilityChanged } =
+  const { builderPanelModeChanged, projectVisited, previewPanelVisibilityChanged, chatPaneResized } =
     useLayoutActions();
 
   const searchParams = useSearchParams();
@@ -58,21 +63,23 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
   const pendingInitialPrompt = usePendingInitialPrompt();
   const runStatus = useRunStatus();
   const panelMode = useBuilderPanelMode();
-  const liveBlueprint = useLiveBlueprint();
   const isSample = useIsSampleProject(projectId);
+  const chatWidth = useChatWidth();
+  const sidebarWidth = useSidebarWidth();
+  const viewportWidth = useViewportWidth();
+  const maxChatWidth = maxChatPaneWidth(viewportWidth, sidebarWidth);
+  const effectiveChatWidth = Math.min(chatWidth, maxChatWidth);
 
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
 
   const projectQuery = useProject(projectId);
   const threadsQuery = useThreads(projectId);
-  const blueprintsQuery = useBlueprints(projectId);
   const { submitPrompt } = useAgentRunner();
 
   // Sync active project into stores and apply any initial deep-link query params.
   useEffect(() => {
     projectEntered(projectId);
     projectChatReset();
-    blueprintProjectReset();
     builderReset();
     projectVisited(projectId);
 
@@ -82,8 +89,9 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
       builderPanelModeChanged("split");
     }
 
-    if (requestedTab === "blueprint" || requestedTab === "code" || requestedTab === "preview") {
-      previewTabSelected(requestedTab);
+    // An old ?tab=blueprint deep link now opens Preview
+    if (requestedTab === "code" || requestedTab === "preview" || requestedTab === "blueprint") {
+      previewTabSelected(requestedTab === "code" ? "code" : "preview");
     } else if (!isSample) {
       previewTabSelected("preview");
     }
@@ -125,7 +133,6 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     projectEntered,
     projectLeft,
     projectChatReset,
-    blueprintProjectReset,
     builderReset,
     builderPanelModeChanged,
     previewTabSelected,
@@ -155,7 +162,7 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     threadSelected,
   ]);
 
-  // Approved projects open on their live site rather than the blueprint
+  // Approved projects open on their live site
   const projectStatus = projectQuery.data?.project.status;
   useEffect(() => {
     if (projectStatus === "approved" && !requestedTab && !isSample) {
@@ -172,21 +179,7 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
     }
   }, [pendingInitialPrompt, projectId, initialPromptConsumed, submitPrompt]);
 
-  // When a live blueprint arrives on a real project, show the split panel on Preview (Approve and build).
-  useEffect(() => {
-    if (liveBlueprint && !isSample) {
-      builderPanelModeChanged("split");
-      previewTabSelected("preview");
-    }
-  }, [liveBlueprint, isSample, builderPanelModeChanged, previewTabSelected]);
-
-  const hasBlueprint = Boolean(
-    liveBlueprint ||
-      projectQuery.data?.latestBlueprint ||
-      (blueprintsQuery.data?.blueprints.length ?? 0) > 0,
-  );
-  // Real projects stay chat-focused until a blueprint exists unless the user explicitly opens split mode.
-  const showRightPane = panelMode === "split" && (isSample || hasBlueprint || Boolean(requestedTab));
+  const showRightPane = panelMode === "split";
 
   // With the right pane open, compact rail "»" reopens the sidebar as an overlay instead of squeezing.
   useEffect(() => {
@@ -238,6 +231,17 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
         >
           <ChatPanel layout={showRightPane ? "split" : "full"} />
         </div>
+
+        {showRightPane && (
+          <ResizeHandle
+            value={effectiveChatWidth}
+            min={CHAT_WIDTH.min}
+            max={maxChatWidth}
+            defaultValue={CHAT_WIDTH.defaultValue}
+            onChange={chatPaneResized}
+            label="Resize chat and preview panes"
+          />
+        )}
 
         {showRightPane && (
           <div
