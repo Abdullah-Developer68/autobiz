@@ -44,7 +44,8 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
 
   return (
     <TopBar
-      className={cn("gap-2", layout === "split" ? "px-3.5" : "pr-[62px]")}
+      collapsedControlsVariant={layout === "split" ? "compact" : "horizontal"}
+      className={cn("gap-2", layout === "split" ? "px-3.5 sm:px-3.5" : "pr-[62px] sm:pr-[62px]")}
       left={
         <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
           <PopoverTrigger asChild>
@@ -68,11 +69,13 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
       right={
         <div className="flex items-center gap-2">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label="Chat history" tone="plain" disabled={!projectId}>
-                <History aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
+            <Tooltip content="Chat history">
+              <DropdownMenuTrigger asChild>
+                <IconButton label="Chat history" tone="plain" disabled={!projectId}>
+                  <History aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+            </Tooltip>
             <DropdownMenuContent align="end" className="w-[280px]">
               <DropdownMenuLabel>Chats in this project</DropdownMenuLabel>
               {threads.length === 0 && (
@@ -124,7 +127,7 @@ export function ChatHeader({ layout }: { layout: "full" | "split" }) {
 export function PreviewExpandPill() {
   const { builderPanelModeChanged } = useLayoutActions();
   return (
-    <div className="absolute right-3 top-[13px] z-[2] flex rounded-full border border-ab-ring bg-ab-surface p-[3px] [filter:drop-shadow(0_4px_7px_#00000066)]">
+    <div className="absolute right-3 top-[13px] z-[2] flex rounded-full border border-ab-ring bg-ab-surface p-[2px] [filter:drop-shadow(0_4px_7px_#00000066)]">
       <Tooltip content="Open preview" side="left">
         <button
           type="button"

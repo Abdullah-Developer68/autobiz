@@ -118,111 +118,129 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
           <Menu className="size-4" aria-hidden="true" />
         </button>
 
-        <button
-          type="button"
-          aria-label="Collapse preview panel"
-          onClick={() => builderPanelModeChanged("chat-only")}
-          className="hidden size-7 shrink-0 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink lg:inline-flex"
-        >
-          <ChevronsRight className="size-4" aria-hidden="true" />
-        </button>
+        <Tooltip content="Collapse preview">
+          <button
+            type="button"
+            aria-label="Collapse preview panel"
+            onClick={() => builderPanelModeChanged("chat-only")}
+            className="hidden size-7 shrink-0 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink lg:inline-flex"
+          >
+            <ChevronsRight className="size-5" aria-hidden="true" />
+          </button>
+        </Tooltip>
 
         {/* Preview / Code segmented pill */}
         <div
           role="tablist"
           aria-label="Workspace view"
-          className="inline-flex h-[34px] shrink-0 items-center gap-0.5 rounded-full border border-ab-line bg-[#141414] p-[3px]"
+          className="inline-flex h-[34px] shrink-0 items-center gap-0.5 rounded-full border border-ab-line bg-[#141414] p-[2px]"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={previewTab === "preview"}
-            aria-label="Preview"
-            onClick={() => previewTabSelected("preview")}
-            className={tabButtonClass("preview")}
-          >
-            <Globe className="size-3.5 shrink-0" aria-hidden="true" />
-            {previewTab === "preview" && <span>Preview</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={previewTab === "code"}
-            aria-label="Code"
-            onClick={() => previewTabSelected("code")}
-            className={tabButtonClass("code")}
-          >
-            <CodeXml className="size-3.5 shrink-0" aria-hidden="true" />
-            {previewTab === "code" && <span>Code</span>}
-          </button>
+          <Tooltip content="Preview">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={previewTab === "preview"}
+              aria-label="Preview"
+              onClick={() => previewTabSelected("preview")}
+              className={tabButtonClass("preview")}
+            >
+              <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+              {previewTab === "preview" && <span>Preview</span>}
+            </button>
+          </Tooltip>
+          <Tooltip content="Code">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={previewTab === "code"}
+              aria-label="Code"
+              onClick={() => previewTabSelected("code")}
+              className={tabButtonClass("code")}
+            >
+              <CodeXml className="size-3.5 shrink-0" aria-hidden="true" />
+              {previewTab === "code" && <span>Code</span>}
+            </button>
+          </Tooltip>
         </div>
 
         {/* Back + Reload */}
         <div className="hidden items-center gap-0.5 sm:flex">
-          <button
-            type="button"
-            aria-label="Back"
-            onClick={() => {
-              if (previewView === "sandbox-states") previewReloaded();
-              else if (previewTab !== "preview") previewTabSelected("preview");
-            }}
-            className="inline-flex size-7 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Reload preview"
-            onClick={() => {
-              previewReloaded();
-              siteFrameReloaded();
-            }}
-            className="inline-flex size-7 items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
-          >
-            <RotateCw className="size-3.5" aria-hidden="true" />
-          </button>
+          <Tooltip content="Back">
+            <button
+              type="button"
+              aria-label="Back"
+              onClick={() => {
+                if (previewView === "sandbox-states") previewReloaded();
+                else if (previewTab !== "preview") previewTabSelected("preview");
+              }}
+              className="inline-flex size-[30px] items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
+            >
+              <ArrowLeft className="size-[15px]" aria-hidden="true" />
+            </button>
+          </Tooltip>
+          <Tooltip content="Reload preview">
+            <button
+              type="button"
+              aria-label="Reload preview"
+              onClick={() => {
+                previewReloaded();
+                siteFrameReloaded();
+              }}
+              className="inline-flex size-[30px] items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
+            >
+              <RotateCw className="size-[15px]" aria-hidden="true" />
+            </button>
+          </Tooltip>
         </div>
 
         <div className="flex-1" />
 
         {/* Right tools: select-element + comment pill, device popover, share, green publish rocket */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <div className="hidden h-[32px] items-center rounded-full border border-ab-line bg-ab-surface p-0.5 sm:inline-flex">
-            <button
-              type="button"
-              aria-label="Select element"
-              title={siteReady ? "Pick an element to change it" : "Available when the site is running"}
-              aria-pressed={elementSelect}
-              disabled={!siteReady}
-              onClick={elementSelectToggled}
-              className={cn(
-                "inline-flex size-[26px] items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                elementSelect ? "bg-[#1E2D22] text-ab-accent" : "text-ab-muted hover:text-ab-ink",
-              )}
+          <div className="hidden h-[32px] items-center gap-0.5 rounded-full border border-ab-line bg-ab-surface p-[2px] sm:inline-flex">
+            <Tooltip
+              content="Select element"
+              description={siteReady ? "Pick an element to change it" : "Available when the site is running"}
             >
-              <SquareDashedMousePointer className="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Add preview comment"
-              onClick={() => moduleToast("sandbox")}
-              className="inline-flex size-[26px] items-center justify-center rounded-full text-ab-muted transition-colors hover:text-ab-ink"
-            >
-              <MessageSquarePlus className="size-3.5" aria-hidden="true" />
-            </button>
+              <button
+                type="button"
+                aria-label="Select element"
+                aria-pressed={elementSelect}
+                disabled={!siteReady}
+                onClick={elementSelectToggled}
+                className={cn(
+                  "inline-flex h-full w-[28px] items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                  elementSelect ? "bg-[#1E2D22] text-ab-accent" : "text-ab-muted hover:bg-ab-soft hover:text-ab-ink",
+                )}
+              >
+                <SquareDashedMousePointer className="size-[15px]" aria-hidden="true" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Add comment">
+              <button
+                type="button"
+                aria-label="Add preview comment"
+                onClick={() => moduleToast("sandbox")}
+                className="inline-flex h-full w-[28px] items-center justify-center rounded-full text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
+              >
+                <MessageSquarePlus className="size-[15px]" aria-hidden="true" />
+              </button>
+            </Tooltip>
           </div>
 
           <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label="Preview device"
-                className="inline-flex h-[32px] items-center gap-1 rounded-full border border-ab-line bg-ab-surface px-2.5 text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
-              >
-                <ActiveDeviceIcon className="size-3.5" aria-hidden="true" />
-                <ChevronDown className="size-3" aria-hidden="true" />
-              </button>
-            </PopoverTrigger>
+            <Tooltip content="Preview device">
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Preview device"
+                  className="inline-flex h-[32px] items-center gap-1 rounded-full border border-ab-line bg-ab-soft px-2 text-ab-muted transition-colors hover:bg-ab-raised hover:text-ab-ink"
+                >
+                  <ActiveDeviceIcon className="size-[15px]" aria-hidden="true" />
+                  <ChevronDown className="size-3" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+            </Tooltip>
             <PopoverContent align="end" className="w-[210px] p-1.5">
               <div className="flex flex-col gap-0.5">
                 {DEVICE_OPTIONS.map(({ id, label, Icon }) => {
@@ -269,14 +287,16 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
             </PopoverContent>
           </Popover>
 
-          <button
-            type="button"
-            aria-label="Share preview"
-            onClick={handleShare}
-            className="inline-flex size-[32px] items-center justify-center rounded-full border border-ab-line bg-ab-surface text-ab-muted transition-colors hover:bg-ab-soft hover:text-ab-ink"
-          >
-            <Share2 className="size-3.5" aria-hidden="true" />
-          </button>
+          <Tooltip content="Share preview">
+            <button
+              type="button"
+              aria-label="Share preview"
+              onClick={handleShare}
+              className="inline-flex size-[32px] items-center justify-center rounded-full border border-ab-ring bg-ab-soft text-ab-muted transition-colors hover:bg-ab-raised hover:text-ab-ink"
+            >
+              <Share2 className="size-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
 
           <Tooltip
             content="Publish"
@@ -298,10 +318,10 @@ export function PreviewPanel({ publishTooltipOpen }: { publishTooltipOpen?: bool
       </div>
 
       {/* Framed preview / code stage */}
-      <div className="flex min-h-0 flex-1 overflow-hidden p-3">
+      <div className="flex min-h-0 flex-1 overflow-hidden p-3 sm:p-4">
         <div
           key={reloadKey}
-          className="@container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-ab-line bg-[#141414]"
+          className="@container flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-ab-line bg-[#141414] shadow-[0_12px_32px_#00000066]"
         >
           {previewTab === "code" && <CodeView />}
           {previewTab === "preview" &&

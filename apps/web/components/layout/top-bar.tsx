@@ -1,21 +1,33 @@
-// Page top bar: 60px + 1px bottom border with left / center / right slots and a mobile menu
-// trigger below lg when the docked sidebar moves into the drawer.
+// Page top bar: 60px + 1px bottom border with left / center / right slots, mobile menu trigger
+// below lg, and collapsed-sidebar floating mode controls on desktop when the sidebar is closed.
 "use client";
 
 import { Menu } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { useLayoutActions } from "@/stores/layout";
+import { useLayoutActions, useSidebarOpen } from "@/stores/layout";
+import { FloatingModeControls } from "./floating-mode-controls";
 
 type TopBarProps = {
   left?: ReactNode;
   center?: ReactNode;
   right?: ReactNode;
   hideMenuButton?: boolean;
+  hideCollapsedControls?: boolean;
+  collapsedControlsVariant?: "horizontal" | "compact";
   className?: string;
 };
 
-export function TopBar({ left, center, right, hideMenuButton = false, className }: TopBarProps) {
+export function TopBar({
+  left,
+  center,
+  right,
+  hideMenuButton = false,
+  hideCollapsedControls = false,
+  collapsedControlsVariant = "horizontal",
+  className,
+}: TopBarProps) {
+  const sidebarOpen = useSidebarOpen();
   const { sidebarOverlayOpened } = useLayoutActions();
 
   return (
@@ -34,6 +46,9 @@ export function TopBar({ left, center, right, hideMenuButton = false, className 
         >
           <Menu className="size-4" aria-hidden="true" />
         </button>
+      )}
+      {!sidebarOpen && !hideCollapsedControls && (
+        <FloatingModeControls variant={collapsedControlsVariant} />
       )}
       <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">{left}</div>
       {center && (

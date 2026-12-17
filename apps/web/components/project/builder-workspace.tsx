@@ -24,6 +24,7 @@ import {
   useBuilderPanelMode,
   useChatWidth,
   useLayoutActions,
+  useSidebarOpen,
   useSidebarWidth,
 } from "@/stores/layout";
 import { useProjectActions } from "@/stores/project";
@@ -65,9 +66,10 @@ export function BuilderWorkspace({ projectId }: { projectId: string }) {
   const panelMode = useBuilderPanelMode();
   const isSample = useIsSampleProject(projectId);
   const chatWidth = useChatWidth();
+  const sidebarOpen = useSidebarOpen();
   const sidebarWidth = useSidebarWidth();
   const viewportWidth = useViewportWidth();
-  const maxChatWidth = maxChatPaneWidth(viewportWidth, sidebarWidth);
+  const maxChatWidth = maxChatPaneWidth(viewportWidth, sidebarOpen ? sidebarWidth : 0);
   const effectiveChatWidth = Math.min(chatWidth, maxChatWidth);
 
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");

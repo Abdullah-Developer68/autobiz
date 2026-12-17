@@ -1,10 +1,13 @@
-// Layout domain store: responsive mobile sidebar drawer, popovers, dialogs, and builder panel mode.
+// Layout domain store: desktop sidebar collapse/widths, mobile drawer, popovers, dialogs, and builder panel mode.
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { CHAT_WIDTH, SIDEBAR_WIDTH, clampPaneWidth } from "@/lib/pane-size";
 import type { BuilderPanelMode } from "@/types/layout";
 
 type LayoutActions = {
+  sidebarCollapsed: () => void;
+  sidebarExpanded: () => void;
+  sidebarToggled: () => void;
   sidebarOverlayOpened: () => void;
   sidebarOverlayClosed: () => void;
   sidebarOverlayToggled: () => void;
@@ -25,6 +28,7 @@ type LayoutActions = {
 };
 
 type LayoutState = {
+  sidebarOpen: boolean;
   sidebarOverlayOpen: boolean;
   projectPickerOpen: boolean;
   workspaceMenuOpen: boolean;
@@ -42,6 +46,7 @@ type LayoutState = {
 const useLayoutStore = create<LayoutState>()(
   persist(
     (set) => ({
+      sidebarOpen: true,
       sidebarOverlayOpen: false,
       projectPickerOpen: false,
       workspaceMenuOpen: false,
@@ -52,6 +57,15 @@ const useLayoutStore = create<LayoutState>()(
       sidebarWidth: SIDEBAR_WIDTH.defaultValue,
       chatWidth: CHAT_WIDTH.defaultValue,
       actions: {
+        sidebarCollapsed: () =>
+          set({ sidebarOpen: false, projectPickerOpen: false, workspaceMenuOpen: false }),
+        sidebarExpanded: () => set({ sidebarOpen: true }),
+        sidebarToggled: () =>
+          set((s) => ({
+            sidebarOpen: !s.sidebarOpen,
+            projectPickerOpen: false,
+            workspaceMenuOpen: false,
+          })),
         sidebarOverlayOpened: () => set({ sidebarOverlayOpen: true }),
         sidebarOverlayClosed: () => set({ sidebarOverlayOpen: false, projectPickerOpen: false }),
         sidebarOverlayToggled: () =>
@@ -111,6 +125,7 @@ const useLayoutStore = create<LayoutState>()(
         removeItem: (key) => localStorage.removeItem(key),
       })),
       partialize: (s) => ({
+        sidebarOpen: s.sidebarOpen,
         lastProjectId: s.lastProjectId,
         sidebarWidth: s.sidebarWidth,
         chatWidth: s.chatWidth,
@@ -126,6 +141,7 @@ export function rehydrateLayoutStore() {
   return useLayoutStore.persist.rehydrate();
 }
 
+export const useSidebarOpen = () => useLayoutStore((s) => s.sidebarOpen);
 export const useSidebarOverlayOpen = () => useLayoutStore((s) => s.sidebarOverlayOpen);
 export const useProjectPickerOpen = () => useLayoutStore((s) => s.projectPickerOpen);
 export const useWorkspaceMenuOpen = () => useLayoutStore((s) => s.workspaceMenuOpen);

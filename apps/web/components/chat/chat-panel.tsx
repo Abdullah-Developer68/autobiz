@@ -7,7 +7,7 @@ import type { CSSProperties } from "react";
 import { maxChatPaneWidth, useViewportWidth } from "@/lib/pane-size";
 import { cn } from "@/lib/utils";
 import { useActiveThreadId, useOptimisticUserMessage, useRunError, useRunStatus } from "@/stores/chat";
-import { useChatWidth, useSidebarWidth } from "@/stores/layout";
+import { useChatWidth, useSidebarOpen, useSidebarWidth } from "@/stores/layout";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { ChatHeader, PreviewExpandPill } from "./chat-header";
@@ -20,9 +20,13 @@ export function ChatPanel({ layout }: { layout: "full" | "split" }) {
   const runError = useRunError();
   const messagesQuery = useThreadMessages(threadId);
   const chatWidth = useChatWidth();
+  const sidebarOpen = useSidebarOpen();
   const sidebarWidth = useSidebarWidth();
   const viewportWidth = useViewportWidth();
-  const splitChatWidth = Math.min(chatWidth, maxChatPaneWidth(viewportWidth, sidebarWidth));
+  const splitChatWidth = Math.min(
+    chatWidth,
+    maxChatPaneWidth(viewportWidth, sidebarOpen ? sidebarWidth : 0),
+  );
 
   const messageCount = messagesQuery.data?.messages.length ?? 0;
   const isEmpty =

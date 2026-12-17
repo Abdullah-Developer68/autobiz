@@ -3,10 +3,11 @@
 "use client";
 
 import { useProjects, useThreads } from "@autobiz/api-client";
-import { MessagesSquare, Plus, X } from "lucide-react";
+import { ChevronsLeft, MessagesSquare, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { CSSProperties } from "react";
+import { Tooltip } from "@/components/ui/tooltip";
 import { formatShortRelative } from "@/lib/format";
 import { useActiveWorkspace } from "@/lib/use-active-workspace";
 import { useAppMode } from "@/lib/use-app-mode";
@@ -25,27 +26,28 @@ function ModeSwitcher() {
   return (
     <nav
       aria-label="Modes"
-      className="flex h-[34px] flex-1 gap-0.5 rounded-full border border-ab-line bg-ab-stage p-[3px]"
+      className="flex h-[34px] flex-1 gap-[2px] rounded-full border border-ab-line bg-ab-stage p-[2px]"
     >
       {MODE_ORDER.map((m) => {
         const { label, Icon } = MODE_META[m];
         const selected = m === mode;
         return (
-          <Link
-            key={m}
-            href={hrefs[m]}
-            onClick={sidebarOverlayClosed}
-            aria-label={label}
-            aria-current={selected ? "page" : undefined}
-            className={cn(
-              "flex flex-1 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
-              selected
-                ? "border-ab-border-strong bg-ab-soft text-ab-ink"
-                : "border-transparent text-ab-gray hover:text-ab-ink",
-            )}
-          >
-            <Icon className="size-[15px]" aria-hidden="true" />
-          </Link>
+          <Tooltip key={m} content={label} side="bottom">
+            <Link
+              href={hrefs[m]}
+              onClick={sidebarOverlayClosed}
+              aria-label={label}
+              aria-current={selected ? "page" : undefined}
+              className={cn(
+                "flex h-full flex-1 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ab-blue/60",
+                selected
+                  ? "border-ab-border-strong bg-ab-soft text-ab-ink"
+                  : "border-transparent text-ab-gray hover:text-ab-ink",
+              )}
+            >
+              <Icon className="size-[15px]" aria-hidden="true" />
+            </Link>
+          </Tooltip>
         );
       })}
     </nav>
@@ -164,8 +166,9 @@ export function AppSidebar({
   variant?: "docked" | "overlay";
   className?: string;
 }) {
-  const { sidebarOverlayClosed } = useLayoutActions();
+  const { sidebarCollapsed, sidebarOverlayClosed } = useLayoutActions();
   const sidebarWidth = useSidebarWidth();
+  const onCollapse = variant === "overlay" ? sidebarOverlayClosed : sidebarCollapsed;
 
   return (
     <aside
@@ -184,16 +187,16 @@ export function AppSidebar({
     >
       <div className="flex w-full items-center gap-1.5">
         <ModeSwitcher />
-        {variant === "overlay" && (
+        <Tooltip content="Collapse sidebar" side="bottom">
           <button
             type="button"
-            onClick={sidebarOverlayClosed}
-            aria-label="Close navigation"
-            className="flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-muted transition-colors outline-none hover:bg-ab-soft hover:text-ab-ink focus-visible:ring-2 focus-visible:ring-ab-blue/60"
+            onClick={onCollapse}
+            aria-label="Collapse sidebar"
+            className="flex size-[34px] shrink-0 items-center justify-center rounded-full border border-ab-line text-ab-gray transition-colors outline-none hover:bg-ab-soft hover:text-ab-ink focus-visible:ring-2 focus-visible:ring-ab-blue/60"
           >
-            <X className="size-4" aria-hidden="true" />
+            <ChevronsLeft className="size-4" aria-hidden="true" />
           </button>
-        )}
+        </Tooltip>
       </div>
 
       <ProjectPickerPopover />
